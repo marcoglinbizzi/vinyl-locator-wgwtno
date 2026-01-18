@@ -587,4 +587,162 @@ export function register(app: App, fastify: FastifyInstance) {
       return updated;
     }
   );
+
+  // POST /api/records/import-csv - Import records from CSV file
+  fastify.post(
+    '/records/import-csv',
+    {
+      schema: {
+        description: 'Import records from a CSV file',
+        tags: ['records'],
+        consumes: ['multipart/form-data'],
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              imported: { type: 'integer' },
+              errors: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    row: { type: 'integer' },
+                    error: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      app.logger.info('Starting CSV import');
+
+      const data = await request.file();
+
+      if (!data) {
+        app.logger.warn('No file provided for CSV import');
+        reply.status(400);
+        return { error: 'No file provided' };
+      }
+
+      const { parse } = await import('csv-parse');
+      const parser = parse({
+        columns: true,
+        skip_empty_lines: true,
+        trim: true,
+      });
+
+      const csvRecords: Array<{
+        artist?: string;
+        album?: string;
+        year?: string;
+        genre?: string;
+        location?: string;
+        discogsId?: string;
+      }> = [];
+      const errors: Array<{ row: number; error: string }> = [];
+
+      parser.on('readable', function () {
+        let record;
+        while ((record = parser.read()) !== null) {
+          csvRecords.push(record);
+        }
+      });
+
+      parser.on('error', (err) => {
+        app.logger.error({ err }, 'CSV parsing error');
+        errors.push({ row: 0, error: `CSV parsing error: ${err.message}` });
+      });
+
+      data.file.pipe(parser);
+
+      await new Promise((resolve, reject) => {
+        parser.on('end', resolve);
+        parser.on('error', reject);
+      });
+
+      let imported = 0;
+
+      for (let i = 0; i < csvRecords.length; i++) {
+        const row = csvRecords[i];
+        const rowNumber = i + 2; // +2 because CSV includes header row and 0-indexed
+
+        try {
+          // Validate required fields
+          if (!row.artist || !row.artist.trim()) {
+            errors.push({ row: rowNumber, error: 'Missing required field: artist' });
+            continue;
+          }
+
+          if (!row.album || !row.album.trim()) {
+            errors.push({ row: rowNumber, error: 'Missing required field: album' });
+            continue;
+          }
+
+          if (!row.location || !row.location.trim()) {
+            errors.push({ row: rowNumber, error: 'Missing required field: location' });
+            continue;
+          }
+
+          // Validate year if provided
+          let year: number | null = null;
+          if (row.year && row.year.trim()) {
+            year = parseInt(row.year.trim(), 10);
+            if (isNaN(year)) {
+              errors.push({ row: rowNumber, error: 'Invalid year value (must be a number)' });
+              continue;
+            }
+          }
+
+          // Fetch Discogs data if discogsId is provided
+          let coverUrl: string | null = null;
+          if (row.discogsId && row.discogsId.trim()) {
+            const discogsData = await fetchDiscogsRelease(row.discogsId.trim());
+            if (discogsData) {
+              coverUrl = discogsData.coverUrl;
+            }
+          }
+
+          // Create record
+          await app.db.insert(schema.records).values({
+            artist: row.artist.trim(),
+            album: row.album.trim(),
+            year,
+            genre: row.genre && row.genre.trim() ? row.genre.trim() : null,
+            location: row.location.trim(),
+            discogsId: row.discogsId && row.discogsId.trim() ? row.discogsId.trim() : null,
+            coverUrl,
+          });
+
+          imported++;
+          app.logger.info(
+            { row: rowNumber, artist: row.artist, album: row.album },
+            'Record imported'
+          );
+        } catch (error) {
+          app.logger.error(
+            { err: error, row: rowNumber },
+            'Error importing record'
+          );
+          const errorMessage =
+            error instanceof Error ? error.message : 'Unknown error';
+          errors.push({ row: rowNumber, error: errorMessage });
+        }
+      }
+
+      app.logger.info(
+        { imported, errorCount: errors.length },
+        'CSV import completed'
+      );
+
+      return {
+        success: true,
+        imported,
+        errors,
+      };
+    }
+  );
 }

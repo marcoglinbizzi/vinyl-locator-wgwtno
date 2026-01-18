@@ -21,6 +21,7 @@
     "@specific-dev/framework": "1.20.2",
     "better-auth": "1.4.5",
     "commander": "^12.1.0",
+    "csv-parse": "^6.1.0",
     "drizzle-orm": "^0.44.7",
     "fastify": "^5.2.1",
     "pino-pretty": "^13.1.2",
