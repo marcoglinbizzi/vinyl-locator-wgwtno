@@ -7,6 +7,7 @@ export const records = pgTable('records', {
   year: integer('year'),
   genre: text('genre'),
   location: text('location').notNull(),
+  type: text('type'),
   discogsId: text('discogs_id'),
   coverUrl: text('cover_url'),
   createdAt: timestamp('created_at').defaultNow().notNull(),

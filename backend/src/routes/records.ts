@@ -106,6 +106,7 @@ export function register(app: App, fastify: FastifyInstance) {
             genre: { type: 'string', description: 'Filter by genre' },
             year: { type: 'string', description: 'Filter by year' },
             artist: { type: 'string', description: 'Filter by artist' },
+            type: { type: 'string', description: 'Filter by type' },
           },
         },
         response: {
@@ -120,6 +121,7 @@ export function register(app: App, fastify: FastifyInstance) {
                 year: { type: 'integer' },
                 genre: { type: 'string' },
                 location: { type: 'string' },
+                type: { type: 'string' },
                 discogsId: { type: 'string' },
                 coverUrl: { type: 'string' },
                 createdAt: { type: 'string' },
@@ -131,16 +133,17 @@ export function register(app: App, fastify: FastifyInstance) {
       },
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const { search, location, genre, year, artist } = request.query as {
+      const { search, location, genre, year, artist, type } = request.query as {
         search?: string;
         location?: string;
         genre?: string;
         year?: string;
         artist?: string;
+        type?: string;
       };
 
       app.logger.info(
-        { search, location, genre, year, artist },
+        { search, location, genre, year, artist, type },
         'Fetching records with filters'
       );
 
@@ -171,6 +174,10 @@ export function register(app: App, fastify: FastifyInstance) {
         conditions.push(ilike(schema.records.artist, `%${artist}%`));
       }
 
+      if (type) {
+        conditions.push(eq(schema.records.type, type));
+      }
+
       let records;
 
       if (conditions.length > 0) {
@@ -199,6 +206,7 @@ export function register(app: App, fastify: FastifyInstance) {
             year: { type: 'integer' },
             genre: { type: 'string' },
             location: { type: 'string' },
+            type: { type: 'string' },
             discogsId: { type: 'string' },
           },
         },
@@ -212,6 +220,7 @@ export function register(app: App, fastify: FastifyInstance) {
               year: { type: 'integer' },
               genre: { type: 'string' },
               location: { type: 'string' },
+              type: { type: 'string' },
               discogsId: { type: 'string' },
               coverUrl: { type: 'string' },
               createdAt: { type: 'string' },
@@ -229,12 +238,13 @@ export function register(app: App, fastify: FastifyInstance) {
           year?: number;
           genre?: string;
           location: string;
+          type?: string;
           discogsId?: string;
         };
       }>,
       reply: FastifyReply
     ) => {
-      const { artist, album, year, genre, location, discogsId } = request.body;
+      const { artist, album, year, genre, location, type, discogsId } = request.body;
 
       app.logger.info(
         { artist, album, location, discogsId },
@@ -258,6 +268,7 @@ export function register(app: App, fastify: FastifyInstance) {
           year: year || null,
           genre: genre || null,
           location,
+          type: type || null,
           discogsId: discogsId || null,
           coverUrl: coverUrl || null,
         })
@@ -291,6 +302,7 @@ export function register(app: App, fastify: FastifyInstance) {
             year: { type: 'integer' },
             genre: { type: 'string' },
             location: { type: 'string' },
+            type: { type: 'string' },
             discogsId: { type: 'string' },
           },
         },
@@ -304,6 +316,7 @@ export function register(app: App, fastify: FastifyInstance) {
               year: { type: 'integer' },
               genre: { type: 'string' },
               location: { type: 'string' },
+              type: { type: 'string' },
               discogsId: { type: 'string' },
               coverUrl: { type: 'string' },
               createdAt: { type: 'string' },
@@ -322,13 +335,14 @@ export function register(app: App, fastify: FastifyInstance) {
           year?: number;
           genre?: string;
           location?: string;
+          type?: string;
           discogsId?: string;
         };
       }>,
       reply: FastifyReply
     ) => {
       const { id } = request.params;
-      const { artist, album, year, genre, location, discogsId } = request.body;
+      const { artist, album, year, genre, location, type, discogsId } = request.body;
 
       app.logger.info({ recordId: id }, 'Updating record');
 
@@ -339,6 +353,7 @@ export function register(app: App, fastify: FastifyInstance) {
       if (year !== undefined) updateData.year = year;
       if (genre !== undefined) updateData.genre = genre;
       if (location !== undefined) updateData.location = location;
+      if (type !== undefined) updateData.type = type;
       if (discogsId !== undefined) updateData.discogsId = discogsId;
 
       let coverUrl: string | null | undefined;
@@ -641,6 +656,7 @@ export function register(app: App, fastify: FastifyInstance) {
         year?: string;
         genre?: string;
         location?: string;
+        type?: string;
         discogsId?: string;
       }> = [];
       const errors: Array<{ row: number; error: string }> = [];
@@ -713,6 +729,7 @@ export function register(app: App, fastify: FastifyInstance) {
             year,
             genre: row.genre && row.genre.trim() ? row.genre.trim() : null,
             location: row.location.trim(),
+            type: row.type && row.type.trim() ? row.type.trim() : null,
             discogsId: row.discogsId && row.discogsId.trim() ? row.discogsId.trim() : null,
             coverUrl,
           });
