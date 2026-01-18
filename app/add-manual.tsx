@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  Platform,
   Alert,
   KeyboardAvoidingView,
 } from 'react-native';
@@ -204,8 +203,8 @@ export default function AddManualScreen() {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        behavior="padding"
+        keyboardVerticalOffset={90}
       >
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
           {coverUrl ? (
@@ -221,7 +220,6 @@ export default function AddManualScreen() {
               <View style={styles.coverPlaceholder}>
                 <IconSymbol
                   ios_icon_name="opticaldisc"
-                  android_material_icon_name="album"
                   size={64}
                   color={colors.textSecondary}
                 />

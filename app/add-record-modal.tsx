@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { colors } from '@/styles/commonStyles';
 import { IconSymbol } from '@/components/IconSymbol';
@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 20,
+    paddingBottom: 40,
     paddingHorizontal: 20,
     shadowColor: '#000',
     shadowOffset: {
@@ -125,7 +125,6 @@ export default function AddRecordModal() {
           <View style={styles.optionIcon}>
             <IconSymbol
               ios_icon_name="pencil"
-              android_material_icon_name="edit"
               size={28}
               color={colors.accent}
             />
@@ -139,7 +138,6 @@ export default function AddRecordModal() {
           <View style={styles.chevron}>
             <IconSymbol
               ios_icon_name="chevron.right"
-              android_material_icon_name="chevron-right"
               size={20}
               color={colors.textSecondary}
             />
@@ -150,7 +148,6 @@ export default function AddRecordModal() {
           <View style={styles.optionIcon}>
             <IconSymbol
               ios_icon_name="magnifyingglass"
-              android_material_icon_name="search"
               size={28}
               color={colors.primary}
             />
@@ -164,7 +161,6 @@ export default function AddRecordModal() {
           <View style={styles.chevron}>
             <IconSymbol
               ios_icon_name="chevron.right"
-              android_material_icon_name="chevron-right"
               size={20}
               color={colors.textSecondary}
             />
@@ -175,7 +171,6 @@ export default function AddRecordModal() {
           <View style={styles.optionIcon}>
             <IconSymbol
               ios_icon_name="square.and.arrow.up"
-              android_material_icon_name="upload"
               size={28}
               color={colors.text}
             />
@@ -189,7 +184,6 @@ export default function AddRecordModal() {
           <View style={styles.chevron}>
             <IconSymbol
               ios_icon_name="chevron.right"
-              android_material_icon_name="chevron-right"
               size={20}
               color={colors.textSecondary}
             />

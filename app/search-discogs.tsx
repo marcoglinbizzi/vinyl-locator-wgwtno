@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  Platform,
   Alert,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
@@ -208,7 +207,6 @@ export default function SearchDiscogsScreen() {
           <View style={styles.searchIcon}>
             <IconSymbol
               ios_icon_name="magnifyingglass"
-              android_material_icon_name="search"
               size={20}
               color={colors.textSecondary}
             />
@@ -248,7 +246,6 @@ export default function SearchDiscogsScreen() {
             <View style={styles.emptyIcon}>
               <IconSymbol
                 ios_icon_name="magnifyingglass"
-                android_material_icon_name="search"
                 size={64}
                 color={colors.textSecondary}
               />
@@ -265,7 +262,6 @@ export default function SearchDiscogsScreen() {
             <View style={styles.emptyIcon}>
               <IconSymbol
                 ios_icon_name="exclamationmark.circle"
-                android_material_icon_name="error"
                 size={64}
                 color={colors.textSecondary}
               />
@@ -301,7 +297,6 @@ export default function SearchDiscogsScreen() {
                 <View style={styles.chevron}>
                   <IconSymbol
                     ios_icon_name="chevron.right"
-                    android_material_icon_name="chevron-right"
                     size={20}
                     color={colors.textSecondary}
                   />

@@ -12,7 +12,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
-  Platform,
   Alert,
 } from 'react-native';
 import { BACKEND_URL } from '@/utils/api';
@@ -104,7 +103,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   codeText: {
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    fontFamily: 'Courier',
     fontSize: 12,
     color: colors.text,
   },
@@ -193,38 +192,12 @@ export default function ImportScreen() {
     try {
       const formData = new FormData();
       
-      // Handle web vs native differently
-      if (Platform.OS === 'web' && selectedFile.base64) {
-        console.log('[ImportScreen] Web platform detected, converting base64 to Blob');
-        
-        // Extract the base64 data (remove the data:text/csv;base64, prefix)
-        const base64Data = selectedFile.base64.split(',')[1];
-        
-        // Convert base64 to binary string
-        const binaryString = atob(base64Data);
-        
-        // Convert binary string to Uint8Array
-        const bytes = new Uint8Array(binaryString.length);
-        for (let i = 0; i < binaryString.length; i++) {
-          bytes[i] = binaryString.charCodeAt(i);
-        }
-        
-        // Create a Blob from the Uint8Array
-        const blob = new Blob([bytes], { type: 'text/csv' });
-        
-        // Append the blob to FormData with a filename
-        formData.append('file', blob, selectedFile.name);
-        console.log('[ImportScreen] Created Blob from base64, size:', blob.size);
-      } else {
-        // Native platforms
-        console.log('[ImportScreen] Native platform detected, using URI');
-        const fileToUpload: any = {
-          uri: selectedFile.uri,
-          type: 'text/csv',
-          name: selectedFile.name,
-        };
-        formData.append('file', fileToUpload);
-      }
+      const fileToUpload: any = {
+        uri: selectedFile.uri,
+        type: 'text/csv',
+        name: selectedFile.name,
+      };
+      formData.append('file', fileToUpload);
 
       console.log('[ImportScreen] Uploading CSV to backend:', `${BACKEND_URL}/records/import-csv`);
 
@@ -297,7 +270,6 @@ export default function ImportScreen() {
           <View style={styles.uploadIcon}>
             <IconSymbol
               ios_icon_name="doc.text.fill"
-              android_material_icon_name="description"
               size={48}
               color={colors.primary}
             />
@@ -310,7 +282,6 @@ export default function ImportScreen() {
           >
             <IconSymbol
               ios_icon_name="folder.fill"
-              android_material_icon_name="folder"
               size={20}
               color="#FFFFFF"
             />

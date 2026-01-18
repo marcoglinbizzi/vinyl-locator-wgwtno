@@ -1,5 +1,7 @@
 
-import React, { useState, useEffect } from 'react';
+import { colors } from '@/styles/commonStyles';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Stack, useRouter } from 'expo-router';
 import {
   View,
   Text,
@@ -9,18 +11,16 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
-import { colors } from '@/styles/commonStyles';
-import { VinylRecord } from '@/types/Record';
+import React, { useState, useEffect } from 'react';
 import { IconSymbol } from '@/components/IconSymbol';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { VinylRecord } from '@/types/Record';
 
 export default function CollectionScreen() {
   console.log('CollectionScreen: Component rendered');
   
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [records, setRecords] = useState<VinylRecord[]>([]);
   const [filteredRecords, setFilteredRecords] = useState<VinylRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,7 +140,6 @@ export default function CollectionScreen() {
               <View style={styles.addButtonCircle}>
                 <IconSymbol
                   ios_icon_name="plus"
-                  android_material_icon_name="add"
                   size={20}
                   color="#FFFFFF"
                 />
@@ -154,7 +153,6 @@ export default function CollectionScreen() {
       <View style={styles.searchContainer}>
         <IconSymbol
           ios_icon_name="magnifyingglass"
-          android_material_icon_name="search"
           size={20}
           color={colors.textSecondary}
           style={styles.searchIcon}
@@ -170,7 +168,6 @@ export default function CollectionScreen() {
           <TouchableOpacity onPress={() => setSearchQuery('')}>
             <IconSymbol
               ios_icon_name="xmark.circle.fill"
-              android_material_icon_name="cancel"
               size={20}
               color={colors.textSecondary}
             />
@@ -337,7 +334,6 @@ export default function CollectionScreen() {
             <View style={styles.emptyState}>
               <IconSymbol
                 ios_icon_name="opticaldisc"
-                android_material_icon_name="album"
                 size={64}
                 color={colors.textSecondary}
               />

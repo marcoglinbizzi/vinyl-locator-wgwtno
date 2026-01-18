@@ -7,7 +7,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { Stack } from 'expo-router';
 import { colors } from '@/styles/commonStyles';
@@ -114,7 +113,6 @@ export default function LocationsScreen() {
                   <View style={styles.locationHeader}>
                     <IconSymbol
                       ios_icon_name="location.fill"
-                      android_material_icon_name="location-on"
                       size={24}
                       color={selectedLocation === loc.location ? colors.background : colors.primary}
                     />
@@ -159,7 +157,6 @@ export default function LocationsScreen() {
                       </View>
                       <IconSymbol
                         ios_icon_name="chevron.right"
-                        android_material_icon_name="chevron-right"
                         size={20}
                         color={colors.textSecondary}
                       />
@@ -174,7 +171,6 @@ export default function LocationsScreen() {
             <View style={styles.emptyState}>
               <IconSymbol
                 ios_icon_name="map"
-                android_material_icon_name="map"
                 size={64}
                 color={colors.textSecondary}
               />
@@ -194,7 +190,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-    paddingTop: Platform.OS === 'android' ? 48 : 0,
   },
   loadingContainer: {
     flex: 1,

@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
-  Platform,
   Alert,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
@@ -64,19 +63,12 @@ export default function ImportScreen() {
     try {
       const formData = new FormData();
 
-      if (Platform.OS === 'web') {
-        // Web: Fetch the file and convert to blob
-        const response = await fetch(selectedFile.uri);
-        const blob = await response.blob();
-        formData.append('file', blob, selectedFile.name);
-      } else {
-        // Native: Use the file URI directly
-        formData.append('file', {
-          uri: selectedFile.uri,
-          type: selectedFile.mimeType || 'text/csv',
-          name: selectedFile.name,
-        } as any);
-      }
+      const fileToUpload: any = {
+        uri: selectedFile.uri,
+        type: selectedFile.mimeType || 'text/csv',
+        name: selectedFile.name,
+      };
+      formData.append('file', fileToUpload);
 
       console.log('ImportScreen: Uploading to backend:', `${BACKEND_URL}/records/import-csv`);
       const response = await fetch(`${BACKEND_URL}/records/import-csv`, {
@@ -128,7 +120,6 @@ export default function ImportScreen() {
         <View style={styles.header}>
           <IconSymbol
             ios_icon_name="square.and.arrow.up"
-            android_material_icon_name="upload"
             size={64}
             color={colors.primary}
           />
@@ -157,7 +148,6 @@ export default function ImportScreen() {
         <TouchableOpacity style={styles.pickButton} onPress={pickDocument}>
           <IconSymbol
             ios_icon_name="doc.text"
-            android_material_icon_name="description"
             size={24}
             color={colors.background}
           />
@@ -170,7 +160,6 @@ export default function ImportScreen() {
           <View style={styles.fileInfo}>
             <IconSymbol
               ios_icon_name="checkmark.circle.fill"
-              android_material_icon_name="check-circle"
               size={24}
               color={colors.primary}
             />
@@ -190,7 +179,6 @@ export default function ImportScreen() {
               <React.Fragment>
                 <IconSymbol
                   ios_icon_name="arrow.up.circle.fill"
-                  android_material_icon_name="cloud-upload"
                   size={24}
                   color={colors.background}
                 />
@@ -278,7 +266,7 @@ const styles = StyleSheet.create({
   instructionsCode: {
     fontSize: 13,
     color: colors.primary,
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    fontFamily: 'Courier',
     backgroundColor: colors.background,
     padding: 8,
     borderRadius: 4,
