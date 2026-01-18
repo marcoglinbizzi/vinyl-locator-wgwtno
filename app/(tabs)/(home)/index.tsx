@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { colors } from '@/styles/commonStyles';
 import { VinylRecord } from '@/types/Record';
 import { IconSymbol } from '@/components/IconSymbol';
@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 export default function CollectionScreen() {
   console.log('CollectionScreen: Component rendered');
   
+  const router = useRouter();
   const [records, setRecords] = useState<VinylRecord[]>([]);
   const [filteredRecords, setFilteredRecords] = useState<VinylRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -118,6 +119,11 @@ export default function CollectionScreen() {
     setSelectedType(null);
   };
 
+  const handleAddPress = () => {
+    console.log('CollectionScreen: User tapped Add button in header');
+    router.push('/add-record-modal');
+  };
+
   const hasActiveFilters = searchQuery || selectedGenre || selectedLocation || selectedYear || selectedType;
 
   return (
@@ -129,6 +135,16 @@ export default function CollectionScreen() {
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,
           headerShadowVisible: false,
+          headerRight: () => (
+            <TouchableOpacity onPress={handleAddPress} style={styles.headerButton}>
+              <IconSymbol
+                ios_icon_name="plus"
+                android_material_icon_name="add"
+                size={24}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+          ),
         }}
       />
       
@@ -336,6 +352,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
     paddingTop: Platform.OS === 'android' ? 48 : 0,
+  },
+  headerButton: {
+    marginRight: 8,
+    padding: 8,
   },
   searchContainer: {
     flexDirection: 'row',

@@ -82,6 +82,11 @@ export default function AddRecordModal() {
     router.push('/add-manual');
   };
 
+  const handleImport = () => {
+    console.log('[AddRecordModal] User tapped Import CSV');
+    router.push('/(tabs)/import');
+  };
+
   const handleClose = () => {
     console.log('[AddRecordModal] User closed modal');
     router.back();
@@ -108,6 +113,31 @@ export default function AddRecordModal() {
         
         <Text style={styles.title}>Add New Record</Text>
 
+        <TouchableOpacity style={styles.option} onPress={handleAddManually}>
+          <View style={styles.optionIcon}>
+            <IconSymbol
+              ios_icon_name="pencil"
+              android_material_icon_name="edit"
+              size={28}
+              color={colors.accent}
+            />
+          </View>
+          <View style={styles.optionContent}>
+            <Text style={styles.optionTitle}>Add Manually</Text>
+            <Text style={styles.optionDescription}>
+              Enter record details yourself
+            </Text>
+          </View>
+          <View style={styles.chevron}>
+            <IconSymbol
+              ios_icon_name="chevron.right"
+              android_material_icon_name="chevron-right"
+              size={20}
+              color={colors.textSecondary}
+            />
+          </View>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.option} onPress={handleSearchOnline}>
           <View style={styles.optionIcon}>
             <IconSymbol
@@ -133,19 +163,19 @@ export default function AddRecordModal() {
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.option} onPress={handleAddManually}>
+        <TouchableOpacity style={styles.option} onPress={handleImport}>
           <View style={styles.optionIcon}>
             <IconSymbol
-              ios_icon_name="pencil"
-              android_material_icon_name="edit"
+              ios_icon_name="square.and.arrow.up"
+              android_material_icon_name="upload"
               size={28}
-              color={colors.accent}
+              color={colors.text}
             />
           </View>
           <View style={styles.optionContent}>
-            <Text style={styles.optionTitle}>Add Manually</Text>
+            <Text style={styles.optionTitle}>Import CSV</Text>
             <Text style={styles.optionDescription}>
-              Enter record details yourself
+              Upload a CSV file with multiple records
             </Text>
           </View>
           <View style={styles.chevron}>
