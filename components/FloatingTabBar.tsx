@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { IconSymbol } from '@/components/IconSymbol';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '@react-navigation/native';
 import Animated, {
@@ -38,33 +37,6 @@ interface FloatingTabBarProps {
   borderRadius?: number;
   bottomMargin?: number;
 }
-
-// Map Material icon names to SF Symbol names for iOS
-const iconMap: Record<string, string> = {
-  'album': 'opticaldisc',
-  'map': 'map',
-  'home': 'house',
-  'person': 'person',
-  'settings': 'gearshape',
-  'search': 'magnifyingglass',
-  'favorite': 'heart',
-  'notifications': 'bell',
-  'phone': 'phone',
-  'email': 'envelope',
-  'delete': 'trash',
-  'add': 'plus',
-  'remove': 'minus',
-  'edit': 'pencil',
-  'save': 'square.and.arrow.down',
-  'share': 'square.and.arrow.up',
-  'download': 'arrow.down.circle',
-  'upload': 'arrow.up.circle',
-  'camera': 'camera',
-  'photo': 'photo',
-  'location-on': 'location',
-  'calendar-today': 'calendar',
-  'schedule': 'clock',
-};
 
 export default function FloatingTabBar({
   tabs,
@@ -200,8 +172,6 @@ export default function FloatingTabBar({
           <View style={styles.tabsContainer}>
             {tabs.map((tab, index) => {
               const isActive = activeTabIndex === index;
-              // Get the iOS icon name from the map or use the provided iosIcon
-              const iosIconName = tab.iosIcon || iconMap[tab.icon] || tab.icon;
 
               return (
                 <React.Fragment key={index}>
@@ -211,17 +181,11 @@ export default function FloatingTabBar({
                   activeOpacity={0.7}
                 >
                   <View style={styles.tabContent}>
-                    <IconSymbol
-                      android_material_icon_name={tab.icon}
-                      ios_icon_name={iosIconName}
-                      size={24}
-                      color={isActive ? theme.colors.primary : (theme.dark ? '#98989D' : '#000000')}
-                    />
                     <Text
                       style={[
                         styles.tabLabel,
                         { color: theme.dark ? '#98989D' : '#8E8E93' },
-                        isActive && { color: theme.colors.primary, fontWeight: '600' },
+                        isActive && { color: theme.colors.primary, fontWeight: '700' },
                       ]}
                     >
                       {tab.label}
@@ -284,12 +248,10 @@ const styles = StyleSheet.create({
   tabContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
   },
   tabLabel: {
-    fontSize: 9,
+    fontSize: 16,
     fontWeight: '500',
-    marginTop: 2,
     // Dynamic styling applied in component
   },
 });
