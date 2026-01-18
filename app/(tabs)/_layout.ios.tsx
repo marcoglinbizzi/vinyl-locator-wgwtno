@@ -8,15 +8,13 @@ export default function TabLayout() {
       <NativeTabs.Trigger name="(home)">
         <Label>Collection</Label>
         <Icon 
-          sf={{ default: 'circle.circle', selected: 'circle.circle.fill' }} 
-          drawable="album" 
+          sf={{ default: 'opticaldisc', selected: 'opticaldisc.fill' }} 
         />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="locations">
         <Label>Locations</Label>
         <Icon 
           sf={{ default: 'map', selected: 'map.fill' }} 
-          drawable="map" 
         />
       </NativeTabs.Trigger>
     </NativeTabs>
