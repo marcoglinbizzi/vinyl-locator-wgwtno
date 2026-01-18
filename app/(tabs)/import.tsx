@@ -193,23 +193,44 @@ export default function ImportScreen() {
     try {
       const formData = new FormData();
       
-      // Create a file object for the CSV
-      const fileToUpload: any = {
-        uri: selectedFile.uri,
-        type: 'text/csv',
-        name: selectedFile.name,
-      };
-
-      formData.append('csv', fileToUpload);
+      // Handle web vs native differently
+      if (Platform.OS === 'web' && selectedFile.base64) {
+        console.log('[ImportScreen] Web platform detected, converting base64 to Blob');
+        
+        // Extract the base64 data (remove the data:text/csv;base64, prefix)
+        const base64Data = selectedFile.base64.split(',')[1];
+        
+        // Convert base64 to binary string
+        const binaryString = atob(base64Data);
+        
+        // Convert binary string to Uint8Array
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        
+        // Create a Blob from the Uint8Array
+        const blob = new Blob([bytes], { type: 'text/csv' });
+        
+        // Append the blob to FormData with a filename
+        formData.append('file', blob, selectedFile.name);
+        console.log('[ImportScreen] Created Blob from base64, size:', blob.size);
+      } else {
+        // Native platforms
+        console.log('[ImportScreen] Native platform detected, using URI');
+        const fileToUpload: any = {
+          uri: selectedFile.uri,
+          type: 'text/csv',
+          name: selectedFile.name,
+        };
+        formData.append('file', fileToUpload);
+      }
 
       console.log('[ImportScreen] Uploading CSV to backend:', `${BACKEND_URL}/records/import-csv`);
 
       const response = await fetch(`${BACKEND_URL}/records/import-csv`, {
         method: 'POST',
         body: formData,
-        headers: {
-          'Accept': 'application/json',
-        },
       });
 
       console.log('[ImportScreen] Upload response status:', response.status);
