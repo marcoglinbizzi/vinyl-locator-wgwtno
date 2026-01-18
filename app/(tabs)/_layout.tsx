@@ -16,16 +16,10 @@ const tabs: TabBarItem[] = [
     icon: 'place',
     label: 'Locations',
   },
-  {
-    name: 'import',
-    route: '/(tabs)/import',
-    icon: 'upload',
-    label: 'Import',
-  },
 ];
 
 export default function TabLayout() {
-  console.log('TabLayout: Component rendered with X-style tabs');
+  console.log('TabLayout: Component rendered with Collection and Locations tabs');
 
   return (
     <>
