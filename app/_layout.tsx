@@ -4,7 +4,7 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import React, { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
-import { useColorScheme, Alert } from "react-native";
+import { useColorScheme, Alert, Platform } from "react-native";
 import { useNetworkState } from "expo-network";
 import { SystemBars } from "react-native-edge-to-edge";
 import { WidgetProvider } from "@/contexts/WidgetContext";
@@ -30,6 +30,40 @@ const VinylTheme: Theme = {
     text: '#FFFFFF',
     border: '#456',
     notification: '#FF8000',
+  },
+  fonts: {
+    regular: {
+      fontFamily: Platform.select({
+        ios: 'System',
+        android: 'Roboto',
+        default: 'System',
+      }),
+      fontWeight: '400',
+    },
+    medium: {
+      fontFamily: Platform.select({
+        ios: 'System',
+        android: 'Roboto',
+        default: 'System',
+      }),
+      fontWeight: '500',
+    },
+    bold: {
+      fontFamily: Platform.select({
+        ios: 'System',
+        android: 'Roboto',
+        default: 'System',
+      }),
+      fontWeight: '700',
+    },
+    heavy: {
+      fontFamily: Platform.select({
+        ios: 'System',
+        android: 'Roboto',
+        default: 'System',
+      }),
+      fontWeight: '900',
+    },
   },
 };
 
