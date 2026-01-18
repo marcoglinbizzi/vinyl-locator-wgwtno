@@ -25,10 +25,12 @@ export default function CollectionScreen() {
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
   
   const [genres, setGenres] = useState<string[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
   const [years, setYears] = useState<string[]>([]);
+  const [types, setTypes] = useState<string[]>([]);
 
   useEffect(() => {
     console.log('CollectionScreen (iOS): Fetching records on mount');
@@ -36,9 +38,9 @@ export default function CollectionScreen() {
   }, []);
 
   useEffect(() => {
-    console.log('CollectionScreen (iOS): Applying filters', { searchQuery, selectedGenre, selectedLocation, selectedYear });
+    console.log('CollectionScreen (iOS): Applying filters', { searchQuery, selectedGenre, selectedLocation, selectedYear, selectedType });
     applyFilters();
-  }, [records, searchQuery, selectedGenre, selectedLocation, selectedYear]);
+  }, [records, searchQuery, selectedGenre, selectedLocation, selectedYear, selectedType]);
 
   const fetchRecords = async () => {
     console.log('CollectionScreen (iOS): fetchRecords called');
@@ -54,10 +56,12 @@ export default function CollectionScreen() {
       const uniqueGenres = [...new Set(data.map(r => r.genre).filter(Boolean))] as string[];
       const uniqueLocations = [...new Set(data.map(r => r.location))];
       const uniqueYears = [...new Set(data.map(r => r.year?.toString()).filter(Boolean))] as string[];
+      const uniqueTypes = [...new Set(data.map(r => r.type).filter(Boolean))] as string[];
       
       setGenres(uniqueGenres.sort());
       setLocations(uniqueLocations.sort());
       setYears(uniqueYears.sort((a, b) => parseInt(b) - parseInt(a)));
+      setTypes(uniqueTypes.sort());
       
       console.log('CollectionScreen (iOS): Records fetched successfully', data.length);
     } catch (error) {
@@ -95,6 +99,11 @@ export default function CollectionScreen() {
       filtered = filtered.filter(record => record.year?.toString() === selectedYear);
     }
 
+    // Type filter
+    if (selectedType) {
+      filtered = filtered.filter(record => record.type === selectedType);
+    }
+
     setFilteredRecords(filtered);
   };
 
@@ -104,9 +113,10 @@ export default function CollectionScreen() {
     setSelectedGenre(null);
     setSelectedLocation(null);
     setSelectedYear(null);
+    setSelectedType(null);
   };
 
-  const hasActiveFilters = searchQuery || selectedGenre || selectedLocation || selectedYear;
+  const hasActiveFilters = searchQuery || selectedGenre || selectedLocation || selectedYear || selectedType;
 
   return (
     <View style={styles.container}>
@@ -129,6 +139,30 @@ export default function CollectionScreen() {
         style={styles.filtersContainer}
         contentContainerStyle={styles.filtersContent}
       >
+        {/* Type Filter */}
+        <View style={styles.filterGroup}>
+          <Text style={styles.filterLabel}>Type:</Text>
+          <TouchableOpacity
+            style={[styles.filterPill, !selectedType && styles.filterPillActive]}
+            onPress={() => setSelectedType(null)}
+          >
+            <Text style={[styles.filterPillText, !selectedType && styles.filterPillTextActive]}>
+              All
+            </Text>
+          </TouchableOpacity>
+          {types.map(type => (
+            <TouchableOpacity
+              key={type}
+              style={[styles.filterPill, selectedType === type && styles.filterPillActive]}
+              onPress={() => setSelectedType(type)}
+            >
+              <Text style={[styles.filterPillText, selectedType === type && styles.filterPillTextActive]}>
+                {type}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         {/* Genre Filter */}
         <View style={styles.filterGroup}>
           <Text style={styles.filterLabel}>Genre:</Text>
@@ -237,6 +271,9 @@ export default function CollectionScreen() {
                     <View style={styles.recordMeta}>
                       {record.year && (
                         <Text style={styles.metaText}>{record.year}</Text>
+                      )}
+                      {record.type && (
+                        <Text style={styles.typeBadge}>{record.type}</Text>
                       )}
                       <Text style={styles.locationBadge}>{record.location}</Text>
                     </View>
@@ -367,10 +404,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexWrap: 'wrap',
   },
   metaText: {
     color: colors.textSecondary,
     fontSize: 12,
+  },
+  typeBadge: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '600',
   },
   locationBadge: {
     color: colors.primary,

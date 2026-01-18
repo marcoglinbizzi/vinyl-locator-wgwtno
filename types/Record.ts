@@ -6,6 +6,7 @@ export interface VinylRecord {
   year?: number;
   genre?: string;
   location: string;
+  type?: string;
   discogsId?: string;
   coverUrl?: string;
   createdAt: string;

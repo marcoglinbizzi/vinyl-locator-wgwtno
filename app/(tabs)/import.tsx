@@ -353,7 +353,7 @@ export default function ImportScreen() {
 
           <View style={styles.codeBlock}>
             <Text style={styles.codeText}>
-              artist,album,year,genre,location,discogsId
+              artist,album,year,genre,location,type,discogsId
             </Text>
           </View>
 
@@ -373,6 +373,9 @@ export default function ImportScreen() {
             - <Text style={{ fontWeight: '600' }}>location</Text>: Physical location (required)
           </Text>
           <Text style={styles.instructionText}>
+            - <Text style={{ fontWeight: '600' }}>type</Text>: Record type (optional, e.g., LP, EP, Single, Reissue)
+          </Text>
+          <Text style={styles.instructionText}>
             - <Text style={{ fontWeight: '600' }}>discogsId</Text>: Discogs release ID (optional)
           </Text>
 
@@ -382,8 +385,8 @@ export default function ImportScreen() {
 
           <View style={styles.codeBlock}>
             <Text style={styles.codeText}>
-              The Beatles,Abbey Road,1969,Rock,Shelf A1,123456{'\n'}
-              Pink Floyd,The Wall,1979,Rock,Shelf A2,789012
+              The Beatles,Abbey Road,1969,Rock,Shelf A1,LP,123456{'\n'}
+              Pink Floyd,The Wall,1979,Rock,Shelf A2,Original Pressing,789012
             </Text>
           </View>
         </View>
