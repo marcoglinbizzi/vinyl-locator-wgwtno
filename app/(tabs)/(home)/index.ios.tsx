@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/styles/commonStyles';
 import { VinylRecord } from '@/types/Record';
 import { IconSymbol } from '@/components/IconSymbol';
@@ -19,6 +20,7 @@ export default function CollectionScreen() {
   console.log('CollectionScreen (iOS): Component rendered');
   
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [records, setRecords] = useState<VinylRecord[]>([]);
   const [filteredRecords, setFilteredRecords] = useState<VinylRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -148,173 +150,176 @@ export default function CollectionScreen() {
         }}
       />
 
-      {/* Filter Pills */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filtersContainer}
-        contentContainerStyle={styles.filtersContent}
-      >
-        {/* Type Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Type:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedType && styles.filterPillActive]}
-            onPress={() => setSelectedType(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedType && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {types.map(type => (
+      {/* Content wrapper with safe area padding */}
+      <View style={styles.contentWrapper}>
+        {/* Filter Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filtersContainer}
+          contentContainerStyle={styles.filtersContent}
+        >
+          {/* Type Filter */}
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterLabel}>Type:</Text>
             <TouchableOpacity
-              key={type}
-              style={[styles.filterPill, selectedType === type && styles.filterPillActive]}
-              onPress={() => setSelectedType(type)}
+              style={[styles.filterPill, !selectedType && styles.filterPillActive]}
+              onPress={() => setSelectedType(null)}
             >
-              <Text style={[styles.filterPillText, selectedType === type && styles.filterPillTextActive]}>
-                {type}
+              <Text style={[styles.filterPillText, !selectedType && styles.filterPillTextActive]}>
+                All
               </Text>
             </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Genre Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Genre:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedGenre && styles.filterPillActive]}
-            onPress={() => setSelectedGenre(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedGenre && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {genres.map(genre => (
-            <TouchableOpacity
-              key={genre}
-              style={[styles.filterPill, selectedGenre === genre && styles.filterPillActive]}
-              onPress={() => setSelectedGenre(genre)}
-            >
-              <Text style={[styles.filterPillText, selectedGenre === genre && styles.filterPillTextActive]}>
-                {genre}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Location Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Location:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedLocation && styles.filterPillActive]}
-            onPress={() => setSelectedLocation(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedLocation && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {locations.map(location => (
-            <TouchableOpacity
-              key={location}
-              style={[styles.filterPill, selectedLocation === location && styles.filterPillActive]}
-              onPress={() => setSelectedLocation(location)}
-            >
-              <Text style={[styles.filterPillText, selectedLocation === location && styles.filterPillTextActive]}>
-                {location}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Year Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Year:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedYear && styles.filterPillActive]}
-            onPress={() => setSelectedYear(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedYear && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {years.map(year => (
-            <TouchableOpacity
-              key={year}
-              style={[styles.filterPill, selectedYear === year && styles.filterPillActive]}
-              onPress={() => setSelectedYear(year)}
-            >
-              <Text style={[styles.filterPillText, selectedYear === year && styles.filterPillTextActive]}>
-                {year}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
-
-      {/* Clear Filters Button */}
-      {hasActiveFilters && (
-        <TouchableOpacity style={styles.clearFiltersButton} onPress={clearFilters}>
-          <Text style={styles.clearFiltersText}>Clear Filters</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Records Grid */}
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      ) : (
-        <ScrollView style={styles.recordsContainer} contentContainerStyle={styles.recordsContent}>
-          <Text style={styles.resultCount}>
-            {filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'}
-          </Text>
-          <View style={styles.grid}>
-            {filteredRecords.map((record, index) => (
-              <React.Fragment key={record.id}>
-                <TouchableOpacity style={styles.recordCard}>
-                  <Image
-                    source={{ uri: record.coverUrl || 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=400' }}
-                    style={styles.coverImage}
-                  />
-                  <View style={styles.recordInfo}>
-                    <Text style={styles.albumTitle} numberOfLines={2}>
-                      {record.album}
-                    </Text>
-                    <Text style={styles.artistName} numberOfLines={1}>
-                      {record.artist}
-                    </Text>
-                    <View style={styles.recordMeta}>
-                      {record.year && (
-                        <Text style={styles.metaText}>{record.year}</Text>
-                      )}
-                      {record.type && (
-                        <Text style={styles.typeBadge}>{record.type}</Text>
-                      )}
-                      <Text style={styles.locationBadge}>{record.location}</Text>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              </React.Fragment>
+            {types.map(type => (
+              <TouchableOpacity
+                key={type}
+                style={[styles.filterPill, selectedType === type && styles.filterPillActive]}
+                onPress={() => setSelectedType(type)}
+              >
+                <Text style={[styles.filterPillText, selectedType === type && styles.filterPillTextActive]}>
+                  {type}
+                </Text>
+              </TouchableOpacity>
             ))}
           </View>
-          
-          {filteredRecords.length === 0 && (
-            <View style={styles.emptyState}>
-              <IconSymbol
-                ios_icon_name="opticaldisc"
-                android_material_icon_name="album"
-                size={64}
-                color={colors.textSecondary}
-              />
-              <Text style={styles.emptyStateText}>No records found</Text>
-              <Text style={styles.emptyStateSubtext}>
-                {hasActiveFilters ? 'Try adjusting your filters' : 'Add your first record to get started'}
+
+          {/* Genre Filter */}
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterLabel}>Genre:</Text>
+            <TouchableOpacity
+              style={[styles.filterPill, !selectedGenre && styles.filterPillActive]}
+              onPress={() => setSelectedGenre(null)}
+            >
+              <Text style={[styles.filterPillText, !selectedGenre && styles.filterPillTextActive]}>
+                All
               </Text>
-            </View>
-          )}
+            </TouchableOpacity>
+            {genres.map(genre => (
+              <TouchableOpacity
+                key={genre}
+                style={[styles.filterPill, selectedGenre === genre && styles.filterPillActive]}
+                onPress={() => setSelectedGenre(genre)}
+              >
+                <Text style={[styles.filterPillText, selectedGenre === genre && styles.filterPillTextActive]}>
+                  {genre}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Location Filter */}
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterLabel}>Location:</Text>
+            <TouchableOpacity
+              style={[styles.filterPill, !selectedLocation && styles.filterPillActive]}
+              onPress={() => setSelectedLocation(null)}
+            >
+              <Text style={[styles.filterPillText, !selectedLocation && styles.filterPillTextActive]}>
+                All
+              </Text>
+            </TouchableOpacity>
+            {locations.map(location => (
+              <TouchableOpacity
+                key={location}
+                style={[styles.filterPill, selectedLocation === location && styles.filterPillActive]}
+                onPress={() => setSelectedLocation(location)}
+              >
+                <Text style={[styles.filterPillText, selectedLocation === location && styles.filterPillTextActive]}>
+                  {location}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Year Filter */}
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterLabel}>Year:</Text>
+            <TouchableOpacity
+              style={[styles.filterPill, !selectedYear && styles.filterPillActive]}
+              onPress={() => setSelectedYear(null)}
+            >
+              <Text style={[styles.filterPillText, !selectedYear && styles.filterPillTextActive]}>
+                All
+              </Text>
+            </TouchableOpacity>
+            {years.map(year => (
+              <TouchableOpacity
+                key={year}
+                style={[styles.filterPill, selectedYear === year && styles.filterPillActive]}
+                onPress={() => setSelectedYear(year)}
+              >
+                <Text style={[styles.filterPillText, selectedYear === year && styles.filterPillTextActive]}>
+                  {year}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </ScrollView>
-      )}
+
+        {/* Clear Filters Button */}
+        {hasActiveFilters && (
+          <TouchableOpacity style={styles.clearFiltersButton} onPress={clearFilters}>
+            <Text style={styles.clearFiltersText}>Clear Filters</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Records Grid */}
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        ) : (
+          <ScrollView style={styles.recordsContainer} contentContainerStyle={styles.recordsContent}>
+            <Text style={styles.resultCount}>
+              {filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'}
+            </Text>
+            <View style={styles.grid}>
+              {filteredRecords.map((record, index) => (
+                <React.Fragment key={record.id}>
+                  <TouchableOpacity style={styles.recordCard}>
+                    <Image
+                      source={{ uri: record.coverUrl || 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=400' }}
+                      style={styles.coverImage}
+                    />
+                    <View style={styles.recordInfo}>
+                      <Text style={styles.albumTitle} numberOfLines={2}>
+                        {record.album}
+                      </Text>
+                      <Text style={styles.artistName} numberOfLines={1}>
+                        {record.artist}
+                      </Text>
+                      <View style={styles.recordMeta}>
+                        {record.year && (
+                          <Text style={styles.metaText}>{record.year}</Text>
+                        )}
+                        {record.type && (
+                          <Text style={styles.typeBadge}>{record.type}</Text>
+                        )}
+                        <Text style={styles.locationBadge}>{record.location}</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                </React.Fragment>
+              ))}
+            </View>
+            
+            {filteredRecords.length === 0 && (
+              <View style={styles.emptyState}>
+                <IconSymbol
+                  ios_icon_name="opticaldisc"
+                  android_material_icon_name="album"
+                  size={64}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.emptyStateText}>No records found</Text>
+                <Text style={styles.emptyStateSubtext}>
+                  {hasActiveFilters ? 'Try adjusting your filters' : 'Add your first record to get started'}
+                </Text>
+              </View>
+            )}
+          </ScrollView>
+        )}
+      </View>
     </View>
   );
 }
@@ -324,12 +329,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  contentWrapper: {
+    flex: 1,
+  },
   headerButton: {
     marginRight: 8,
     padding: 8,
   },
   filtersContainer: {
     maxHeight: 120,
+    marginTop: 8,
     marginBottom: 8,
   },
   filtersContent: {
