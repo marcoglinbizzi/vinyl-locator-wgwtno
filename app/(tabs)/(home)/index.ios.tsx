@@ -135,24 +135,50 @@ export default function CollectionScreen() {
           headerLargeTitle: true,
           headerTransparent: false,
           headerBlurEffect: 'systemMaterial',
-          headerSearchBarOptions: {
-            placeholder: 'Search artist or album...',
-            onChangeText: (event: any) => setSearchQuery(event.nativeEvent.text),
-          },
           headerRight: () => (
             <TouchableOpacity onPress={handleAddPress} style={styles.headerButton}>
-              <IconSymbol
-                ios_icon_name="plus"
-                android_material_icon_name="add"
-                size={24}
-                color={colors.primary}
-              />
+              <View style={styles.addButtonCircle}>
+                <IconSymbol
+                  ios_icon_name="plus"
+                  android_material_icon_name="add"
+                  size={20}
+                  color="#FFFFFF"
+                />
+              </View>
             </TouchableOpacity>
           ),
         }}
       />
 
-      {/* Filter Pills - positioned below the header */}
+      {/* Search Bar */}
+      <View style={styles.searchContainer}>
+        <IconSymbol
+          ios_icon_name="magnifyingglass"
+          android_material_icon_name="search"
+          size={20}
+          color={colors.textSecondary}
+          style={styles.searchIcon}
+        />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search artist or album..."
+          placeholderTextColor={colors.textSecondary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+        {searchQuery ? (
+          <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <IconSymbol
+              ios_icon_name="xmark.circle.fill"
+              android_material_icon_name="cancel"
+              size={20}
+              color={colors.textSecondary}
+            />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {/* Filter Pills */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -170,16 +196,17 @@ export default function CollectionScreen() {
               All
             </Text>
           </TouchableOpacity>
-          {types.map(type => (
-            <TouchableOpacity
-              key={type}
-              style={[styles.filterPill, selectedType === type && styles.filterPillActive]}
-              onPress={() => setSelectedType(type)}
-            >
-              <Text style={[styles.filterPillText, selectedType === type && styles.filterPillTextActive]}>
-                {type}
-              </Text>
-            </TouchableOpacity>
+          {types.map((type, index) => (
+            <React.Fragment key={index}>
+              <TouchableOpacity
+                style={[styles.filterPill, selectedType === type && styles.filterPillActive]}
+                onPress={() => setSelectedType(type)}
+              >
+                <Text style={[styles.filterPillText, selectedType === type && styles.filterPillTextActive]}>
+                  {type}
+                </Text>
+              </TouchableOpacity>
+            </React.Fragment>
           ))}
         </View>
 
@@ -194,16 +221,17 @@ export default function CollectionScreen() {
               All
             </Text>
           </TouchableOpacity>
-          {genres.map(genre => (
-            <TouchableOpacity
-              key={genre}
-              style={[styles.filterPill, selectedGenre === genre && styles.filterPillActive]}
-              onPress={() => setSelectedGenre(genre)}
-            >
-              <Text style={[styles.filterPillText, selectedGenre === genre && styles.filterPillTextActive]}>
-                {genre}
-              </Text>
-            </TouchableOpacity>
+          {genres.map((genre, index) => (
+            <React.Fragment key={index}>
+              <TouchableOpacity
+                style={[styles.filterPill, selectedGenre === genre && styles.filterPillActive]}
+                onPress={() => setSelectedGenre(genre)}
+              >
+                <Text style={[styles.filterPillText, selectedGenre === genre && styles.filterPillTextActive]}>
+                  {genre}
+                </Text>
+              </TouchableOpacity>
+            </React.Fragment>
           ))}
         </View>
 
@@ -218,16 +246,17 @@ export default function CollectionScreen() {
               All
             </Text>
           </TouchableOpacity>
-          {locations.map(location => (
-            <TouchableOpacity
-              key={location}
-              style={[styles.filterPill, selectedLocation === location && styles.filterPillActive]}
-              onPress={() => setSelectedLocation(location)}
-            >
-              <Text style={[styles.filterPillText, selectedLocation === location && styles.filterPillTextActive]}>
-                {location}
-              </Text>
-            </TouchableOpacity>
+          {locations.map((location, index) => (
+            <React.Fragment key={index}>
+              <TouchableOpacity
+                style={[styles.filterPill, selectedLocation === location && styles.filterPillActive]}
+                onPress={() => setSelectedLocation(location)}
+              >
+                <Text style={[styles.filterPillText, selectedLocation === location && styles.filterPillTextActive]}>
+                  {location}
+                </Text>
+              </TouchableOpacity>
+            </React.Fragment>
           ))}
         </View>
 
@@ -242,16 +271,17 @@ export default function CollectionScreen() {
               All
             </Text>
           </TouchableOpacity>
-          {years.map(year => (
-            <TouchableOpacity
-              key={year}
-              style={[styles.filterPill, selectedYear === year && styles.filterPillActive]}
-              onPress={() => setSelectedYear(year)}
-            >
-              <Text style={[styles.filterPillText, selectedYear === year && styles.filterPillTextActive]}>
-                {year}
-              </Text>
-            </TouchableOpacity>
+          {years.map((year, index) => (
+            <React.Fragment key={index}>
+              <TouchableOpacity
+                style={[styles.filterPill, selectedYear === year && styles.filterPillActive]}
+                onPress={() => setSelectedYear(year)}
+              >
+                <Text style={[styles.filterPillText, selectedYear === year && styles.filterPillTextActive]}>
+                  {year}
+                </Text>
+              </TouchableOpacity>
+            </React.Fragment>
           ))}
         </View>
       </ScrollView>
@@ -275,7 +305,7 @@ export default function CollectionScreen() {
           </Text>
           <View style={styles.grid}>
             {filteredRecords.map((record, index) => (
-              <React.Fragment key={record.id}>
+              <React.Fragment key={index}>
                 <TouchableOpacity style={styles.recordCard}>
                   <Image
                     source={{ uri: record.coverUrl || 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=400' }}
@@ -329,12 +359,37 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   headerButton: {
+    marginRight: 4,
+  },
+  addButtonCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.backgroundSecondary,
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    height: 44,
+  },
+  searchIcon: {
     marginRight: 8,
-    padding: 8,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 16,
   },
   filtersContainer: {
     maxHeight: 120,
-    marginTop: 8,
     marginBottom: 8,
   },
   filtersContent: {
@@ -359,6 +414,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundSecondary,
     borderWidth: 1,
     borderColor: colors.border,
+    minHeight: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   filterPillActive: {
     backgroundColor: colors.primary,
@@ -370,7 +428,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   filterPillTextActive: {
-    color: colors.background,
+    color: '#FFFFFF',
     fontWeight: '600',
   },
   clearFiltersButton: {

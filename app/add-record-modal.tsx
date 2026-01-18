@@ -8,7 +8,7 @@ import { IconSymbol } from '@/components/IconSymbol';
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.background,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
   },
   overlay: {
@@ -21,6 +21,14 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: Platform.OS === 'ios' ? 40 : 20,
     paddingHorizontal: 20,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: -4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 10,
   },
   grabber: {
     width: 40,
@@ -84,7 +92,7 @@ export default function AddRecordModal() {
 
   const handleImport = () => {
     console.log('[AddRecordModal] User tapped Import CSV');
-    router.push('/(tabs)/import');
+    router.push('/import');
   };
 
   const handleClose = () => {
