@@ -95,6 +95,28 @@ export default function RootLayout() {
           <SystemBars style="light" />
           <Stack>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen 
+              name="add-record-modal" 
+              options={{ 
+                presentation: 'transparentModal',
+                headerShown: false,
+                animation: 'slide_from_bottom',
+              }} 
+            />
+            <Stack.Screen 
+              name="search-discogs" 
+              options={{ 
+                presentation: 'modal',
+                headerShown: false,
+              }} 
+            />
+            <Stack.Screen 
+              name="add-manual" 
+              options={{ 
+                presentation: 'modal',
+                headerShown: false,
+              }} 
+            />
             <Stack.Screen name="+not-found" />
           </Stack>
           <StatusBar style="light" />
