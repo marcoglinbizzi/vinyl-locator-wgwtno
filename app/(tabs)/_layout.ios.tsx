@@ -21,6 +21,13 @@ export default function TabLayout() {
           default: <Icon src={<MaterialIcons name="map" size={24} />} />,
         })}
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="import">
+        <Label>Import</Label>
+        {Platform.select({
+          ios: <Icon sf={{ default: 'square.and.arrow.up', selected: 'square.and.arrow.up.fill' }} />,
+          default: <Icon src={<MaterialIcons name="upload" size={24} />} />,
+        })}
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

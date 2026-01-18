@@ -17,6 +17,12 @@ export default function TabLayout() {
       icon: 'map',
       label: 'Locations',
     },
+    {
+      name: 'import',
+      route: '/(tabs)/import',
+      icon: 'upload',
+      label: 'Import',
+    },
   ];
 
   return (
@@ -29,6 +35,7 @@ export default function TabLayout() {
       >
         <Stack.Screen key="home" name="(home)" />
         <Stack.Screen key="locations" name="locations" />
+        <Stack.Screen key="import" name="import" />
       </Stack>
       <FloatingTabBar tabs={tabs} />
     </>
