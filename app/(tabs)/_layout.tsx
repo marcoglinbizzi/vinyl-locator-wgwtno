@@ -4,6 +4,8 @@ import { Stack } from 'expo-router';
 import FloatingTabBar, { TabBarItem } from '@/components/FloatingTabBar';
 
 export default function TabLayout() {
+  console.log('Android/Web TabLayout: Component rendered');
+  
   const tabs: TabBarItem[] = [
     {
       name: '(home)',

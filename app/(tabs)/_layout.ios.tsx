@@ -4,6 +4,7 @@ import { NativeTabs, Label } from 'expo-router/unstable-native-tabs';
 import { useColorScheme } from 'react-native';
 
 export default function TabLayout() {
+  console.log('iOS TabLayout: Component rendered');
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
 
