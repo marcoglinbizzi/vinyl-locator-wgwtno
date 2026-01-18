@@ -132,7 +132,7 @@ export default function CollectionScreen() {
         options={{
           headerShown: true,
           title: 'My Collection',
-          headerLargeTitle: true,
+          headerLargeTitle: false,
           headerTransparent: false,
           headerBlurEffect: 'systemMaterial',
           headerRight: () => (
@@ -368,11 +368,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    overflow: 'hidden',
   },
   searchContainer: {
     flexDirection: 'row',

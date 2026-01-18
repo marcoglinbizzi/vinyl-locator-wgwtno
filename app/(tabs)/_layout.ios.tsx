@@ -1,9 +1,6 @@
 
 import React from 'react';
 import { NativeTabs, Icon, Label } from 'expo-router/unstable-native-tabs';
-import { Platform } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { VectorIcon } from 'expo-router/unstable-native-tabs';
 
 export default function TabLayout() {
   return (
@@ -11,7 +8,7 @@ export default function TabLayout() {
       <NativeTabs.Trigger name="(home)">
         <Label>Collection</Label>
         <Icon 
-          sf={{ default: 'opticaldisc', selected: 'opticaldisc.fill' }} 
+          sf={{ default: 'circle.circle', selected: 'circle.circle.fill' }} 
           drawable="album" 
         />
       </NativeTabs.Trigger>
