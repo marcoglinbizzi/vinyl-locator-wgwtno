@@ -1,3 +1,4 @@
+
 import React from 'react';
 import {
   View,
@@ -27,6 +28,7 @@ export interface TabBarItem {
   name: string;
   route: Href;
   icon: keyof typeof MaterialIcons.glyphMap;
+  iosIcon?: string; // Optional iOS SF Symbol name
   label: string;
 }
 
@@ -36,6 +38,33 @@ interface FloatingTabBarProps {
   borderRadius?: number;
   bottomMargin?: number;
 }
+
+// Map Material icon names to SF Symbol names for iOS
+const iconMap: Record<string, string> = {
+  'album': 'opticaldisc',
+  'map': 'map',
+  'home': 'house',
+  'person': 'person',
+  'settings': 'gearshape',
+  'search': 'magnifyingglass',
+  'favorite': 'heart',
+  'notifications': 'bell',
+  'phone': 'phone',
+  'email': 'envelope',
+  'delete': 'trash',
+  'add': 'plus',
+  'remove': 'minus',
+  'edit': 'pencil',
+  'save': 'square.and.arrow.down',
+  'share': 'square.and.arrow.up',
+  'download': 'arrow.down.circle',
+  'upload': 'arrow.up.circle',
+  'camera': 'camera',
+  'photo': 'photo',
+  'location-on': 'location',
+  'calendar-today': 'calendar',
+  'schedule': 'clock',
+};
 
 export default function FloatingTabBar({
   tabs,
@@ -95,10 +124,9 @@ export default function FloatingTabBar({
   }, [activeTabIndex, animatedValue]);
 
   const handleTabPress = (route: Href) => {
+    console.log('User tapped tab:', route);
     router.push(route);
   };
-
-  // Remove unnecessary tabBarStyle animation to prevent flickering
 
   const tabWidthPercent = ((100 / tabs.length) - 1).toFixed(2);
 
@@ -172,19 +200,20 @@ export default function FloatingTabBar({
           <View style={styles.tabsContainer}>
             {tabs.map((tab, index) => {
               const isActive = activeTabIndex === index;
+              // Get the iOS icon name from the map or use the provided iosIcon
+              const iosIconName = tab.iosIcon || iconMap[tab.icon] || tab.icon;
 
               return (
                 <React.Fragment key={index}>
                 <TouchableOpacity
-                  key={index} // Use index as key
                   style={styles.tab}
                   onPress={() => handleTabPress(tab.route)}
                   activeOpacity={0.7}
                 >
-                  <View key={index} style={styles.tabContent}>
+                  <View style={styles.tabContent}>
                     <IconSymbol
                       android_material_icon_name={tab.icon}
-                      ios_icon_name={tab.icon}
+                      ios_icon_name={iosIconName}
                       size={24}
                       color={isActive ? theme.colors.primary : (theme.dark ? '#98989D' : '#000000')}
                     />
