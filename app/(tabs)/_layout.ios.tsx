@@ -10,17 +10,17 @@ export default function TabLayout() {
     <NativeTabs>
       <NativeTabs.Trigger name="(home)">
         <Label>Collection</Label>
-        {Platform.select({
-          ios: <Icon sf={{ default: 'opticaldisc', selected: 'opticaldisc.fill' }} />,
-          default: <Icon src={<VectorIcon family={MaterialIcons} name="album" />} />,
-        })}
+        <Icon 
+          sf={{ default: 'opticaldisc', selected: 'opticaldisc.fill' }} 
+          drawable="album" 
+        />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="locations">
         <Label>Locations</Label>
-        {Platform.select({
-          ios: <Icon sf={{ default: 'map', selected: 'map.fill' }} />,
-          default: <Icon src={<VectorIcon family={MaterialIcons} name="map" />} />,
-        })}
+        <Icon 
+          sf={{ default: 'map', selected: 'map.fill' }} 
+          drawable="map" 
+        />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

@@ -141,7 +141,7 @@ export default function CollectionScreen() {
                 <IconSymbol
                   ios_icon_name="plus"
                   android_material_icon_name="add"
-                  size={20}
+                  size={22}
                   color="#FFFFFF"
                 />
               </View>
@@ -359,23 +359,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   headerButton: {
-    marginRight: 4,
+    marginRight: 0,
   },
   addButtonCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.backgroundSecondary,
     marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 12,
+    marginTop: 16,
+    marginBottom: 16,
     paddingHorizontal: 12,
     borderRadius: 10,
     height: 44,
@@ -390,7 +395,7 @@ const styles = StyleSheet.create({
   },
   filtersContainer: {
     maxHeight: 120,
-    marginBottom: 8,
+    marginBottom: 12,
   },
   filtersContent: {
     paddingHorizontal: 16,
