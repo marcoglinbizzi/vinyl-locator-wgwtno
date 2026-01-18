@@ -1,12 +1,14 @@
-/**
- * Define your database schema here using Drizzle ORM
- *
- * Example:
- * import { pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
- *
- * export const users = pgTable('users', {
- *   id: uuid('id').primaryKey().defaultRandom(),
- *   name: text('name').notNull(),
- *   createdAt: timestamp('created_at').notNull().defaultNow(),
- * });
- */
+import { pgTable, text, timestamp, uuid, integer } from 'drizzle-orm/pg-core';
+
+export const records = pgTable('records', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  artist: text('artist').notNull(),
+  album: text('album').notNull(),
+  year: integer('year'),
+  genre: text('genre'),
+  location: text('location').notNull(),
+  discogsId: text('discogs_id'),
+  coverUrl: text('cover_url'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
+});

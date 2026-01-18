@@ -1,0 +1,590 @@
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { eq, and, or, like, ilike, type SQL } from 'drizzle-orm';
+import * as schema from '../db/schema.js';
+import type { App } from '../index.js';
+
+interface DiscogsSearchResult {
+  id: string;
+  title: string;
+  artist: string;
+  year: number;
+  coverUrl: string;
+  genre: string;
+}
+
+interface DiscogsRelease {
+  id: number;
+  title: string;
+  artists: Array<{ name: string }>;
+  year: number;
+  images: Array<{ uri: string; type: string }>;
+  genres: string[];
+}
+
+async function searchDiscogs(artist: string, album: string): Promise<DiscogsSearchResult[]> {
+  try {
+    const query = `${artist} ${album}`.trim();
+    const encodedQuery = encodeURIComponent(query);
+
+    const response = await fetch(
+      `https://api.discogs.com/database/search?q=${encodedQuery}&type=release&token=${process.env.DISCOGS_TOKEN || ''}`,
+      {
+        headers: {
+          'User-Agent': 'VinylCollectionAPI/1.0',
+        },
+      }
+    );
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const data = await response.json() as { results?: Array<{ id: number; title: string; year: number; cover_image?: string; genre?: string[] }> };
+
+    if (!data.results) {
+      return [];
+    }
+
+    return data.results.slice(0, 10).map((result) => {
+      const titleParts = result.title.split(' - ');
+      const resultArtist = titleParts[0]?.trim() || '';
+      const resultAlbum = titleParts[1]?.trim() || result.title;
+
+      return {
+        id: String(result.id),
+        title: result.title,
+        artist: resultArtist,
+        year: result.year || 0,
+        coverUrl: result.cover_image || '',
+        genre: result.genre?.[0] || '',
+      };
+    });
+  } catch (error) {
+    return [];
+  }
+}
+
+async function fetchDiscogsRelease(discogsId: string): Promise<{ coverUrl: string } | null> {
+  try {
+    const response = await fetch(
+      `https://api.discogs.com/releases/${discogsId}?token=${process.env.DISCOGS_TOKEN || ''}`,
+      {
+        headers: {
+          'User-Agent': 'VinylCollectionAPI/1.0',
+        },
+      }
+    );
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const release = await response.json() as DiscogsRelease;
+    const coverImage = release.images?.find((img) => img.type === 'primary')?.uri || release.images?.[0]?.uri || '';
+
+    return {
+      coverUrl: coverImage,
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+export function register(app: App, fastify: FastifyInstance) {
+  // GET /api/records - Returns all records with optional filtering
+  fastify.get(
+    '/records',
+    {
+      schema: {
+        description: 'Get all records with optional filtering',
+        tags: ['records'],
+        querystring: {
+          type: 'object',
+          properties: {
+            search: { type: 'string', description: 'Search artist and album' },
+            location: { type: 'string', description: 'Filter by location' },
+            genre: { type: 'string', description: 'Filter by genre' },
+            year: { type: 'string', description: 'Filter by year' },
+            artist: { type: 'string', description: 'Filter by artist' },
+          },
+        },
+        response: {
+          200: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                artist: { type: 'string' },
+                album: { type: 'string' },
+                year: { type: 'integer' },
+                genre: { type: 'string' },
+                location: { type: 'string' },
+                discogsId: { type: 'string' },
+                coverUrl: { type: 'string' },
+                createdAt: { type: 'string' },
+                updatedAt: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const { search, location, genre, year, artist } = request.query as {
+        search?: string;
+        location?: string;
+        genre?: string;
+        year?: string;
+        artist?: string;
+      };
+
+      app.logger.info(
+        { search, location, genre, year, artist },
+        'Fetching records with filters'
+      );
+
+      const conditions: SQL<unknown>[] = [];
+
+      if (search) {
+        conditions.push(
+          or(
+            ilike(schema.records.artist, `%${search}%`),
+            ilike(schema.records.album, `%${search}%`)
+          )
+        );
+      }
+
+      if (location) {
+        conditions.push(eq(schema.records.location, location));
+      }
+
+      if (genre) {
+        conditions.push(eq(schema.records.genre, genre));
+      }
+
+      if (year) {
+        conditions.push(eq(schema.records.year, parseInt(year, 10)));
+      }
+
+      if (artist) {
+        conditions.push(ilike(schema.records.artist, `%${artist}%`));
+      }
+
+      let records;
+
+      if (conditions.length > 0) {
+        records = await app.db.select().from(schema.records).where(and(...conditions));
+      } else {
+        records = await app.db.select().from(schema.records);
+      }
+      app.logger.info({ count: records.length }, 'Records fetched successfully');
+      return records;
+    }
+  );
+
+  // POST /api/records - Create new record
+  fastify.post(
+    '/records',
+    {
+      schema: {
+        description: 'Create a new record',
+        tags: ['records'],
+        body: {
+          type: 'object',
+          required: ['artist', 'album', 'location'],
+          properties: {
+            artist: { type: 'string' },
+            album: { type: 'string' },
+            year: { type: 'integer' },
+            genre: { type: 'string' },
+            location: { type: 'string' },
+            discogsId: { type: 'string' },
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              artist: { type: 'string' },
+              album: { type: 'string' },
+              year: { type: 'integer' },
+              genre: { type: 'string' },
+              location: { type: 'string' },
+              discogsId: { type: 'string' },
+              coverUrl: { type: 'string' },
+              createdAt: { type: 'string' },
+              updatedAt: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (
+      request: FastifyRequest<{
+        Body: {
+          artist: string;
+          album: string;
+          year?: number;
+          genre?: string;
+          location: string;
+          discogsId?: string;
+        };
+      }>,
+      reply: FastifyReply
+    ) => {
+      const { artist, album, year, genre, location, discogsId } = request.body;
+
+      app.logger.info(
+        { artist, album, location, discogsId },
+        'Creating new record'
+      );
+
+      let coverUrl: string | null = null;
+
+      if (discogsId) {
+        const discogsData = await fetchDiscogsRelease(discogsId);
+        if (discogsData) {
+          coverUrl = discogsData.coverUrl;
+        }
+      }
+
+      const [newRecord] = await app.db
+        .insert(schema.records)
+        .values({
+          artist,
+          album,
+          year: year || null,
+          genre: genre || null,
+          location,
+          discogsId: discogsId || null,
+          coverUrl: coverUrl || null,
+        })
+        .returning();
+
+      app.logger.info({ recordId: newRecord.id }, 'Record created successfully');
+      reply.status(201);
+      return newRecord;
+    }
+  );
+
+  // PUT /api/records/:id - Update record
+  fastify.put(
+    '/records/:id',
+    {
+      schema: {
+        description: 'Update an existing record',
+        tags: ['records'],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: {
+            id: { type: 'string' },
+          },
+        },
+        body: {
+          type: 'object',
+          properties: {
+            artist: { type: 'string' },
+            album: { type: 'string' },
+            year: { type: 'integer' },
+            genre: { type: 'string' },
+            location: { type: 'string' },
+            discogsId: { type: 'string' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              artist: { type: 'string' },
+              album: { type: 'string' },
+              year: { type: 'integer' },
+              genre: { type: 'string' },
+              location: { type: 'string' },
+              discogsId: { type: 'string' },
+              coverUrl: { type: 'string' },
+              createdAt: { type: 'string' },
+              updatedAt: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (
+      request: FastifyRequest<{
+        Params: { id: string };
+        Body: {
+          artist?: string;
+          album?: string;
+          year?: number;
+          genre?: string;
+          location?: string;
+          discogsId?: string;
+        };
+      }>,
+      reply: FastifyReply
+    ) => {
+      const { id } = request.params;
+      const { artist, album, year, genre, location, discogsId } = request.body;
+
+      app.logger.info({ recordId: id }, 'Updating record');
+
+      const updateData: Record<string, unknown> = {};
+
+      if (artist !== undefined) updateData.artist = artist;
+      if (album !== undefined) updateData.album = album;
+      if (year !== undefined) updateData.year = year;
+      if (genre !== undefined) updateData.genre = genre;
+      if (location !== undefined) updateData.location = location;
+      if (discogsId !== undefined) updateData.discogsId = discogsId;
+
+      let coverUrl: string | null | undefined;
+
+      if (discogsId) {
+        const discogsData = await fetchDiscogsRelease(discogsId);
+        if (discogsData) {
+          coverUrl = discogsData.coverUrl;
+          updateData.coverUrl = coverUrl;
+        }
+      }
+
+      const [updated] = await app.db
+        .update(schema.records)
+        .set(updateData)
+        .where(eq(schema.records.id, id))
+        .returning();
+
+      if (!updated) {
+        app.logger.warn({ recordId: id }, 'Record not found for update');
+        reply.status(404);
+        return { error: 'Record not found' };
+      }
+
+      app.logger.info({ recordId: id }, 'Record updated successfully');
+      return updated;
+    }
+  );
+
+  // DELETE /api/records/:id - Delete record
+  fastify.delete(
+    '/records/:id',
+    {
+      schema: {
+        description: 'Delete a record',
+        tags: ['records'],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: {
+            id: { type: 'string' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+            },
+          },
+        },
+      },
+    },
+    async (
+      request: FastifyRequest<{
+        Params: { id: string };
+      }>,
+      reply: FastifyReply
+    ) => {
+      const { id } = request.params;
+
+      app.logger.info({ recordId: id }, 'Deleting record');
+
+      await app.db.delete(schema.records).where(eq(schema.records.id, id));
+
+      app.logger.info({ recordId: id }, 'Record deleted successfully');
+      return { success: true };
+    }
+  );
+
+  // GET /api/locations - Returns unique locations with record counts
+  fastify.get(
+    '/locations',
+    {
+      schema: {
+        description: 'Get all unique locations with record counts',
+        tags: ['records'],
+        response: {
+          200: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                location: { type: 'string' },
+                count: { type: 'integer' },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      app.logger.info('Fetching locations');
+
+      const allRecords = await app.db.select().from(schema.records);
+      const locationMap = new Map<string, number>();
+
+      for (const record of allRecords) {
+        const count = locationMap.get(record.location) || 0;
+        locationMap.set(record.location, count + 1);
+      }
+
+      const locations = Array.from(locationMap.entries()).map(([location, count]) => ({
+        location,
+        count,
+      }));
+
+      app.logger.info({ count: locations.length }, 'Locations fetched successfully');
+      return locations;
+    }
+  );
+
+  // GET /api/discogs/search - Search Discogs for releases
+  fastify.get(
+    '/discogs/search',
+    {
+      schema: {
+        description: 'Search Discogs for releases',
+        tags: ['discogs'],
+        querystring: {
+          type: 'object',
+          required: ['artist', 'album'],
+          properties: {
+            artist: { type: 'string' },
+            album: { type: 'string' },
+          },
+        },
+        response: {
+          200: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                title: { type: 'string' },
+                artist: { type: 'string' },
+                year: { type: 'integer' },
+                coverUrl: { type: 'string' },
+                genre: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (
+      request: FastifyRequest<{
+        Querystring: {
+          artist: string;
+          album: string;
+        };
+      }>,
+      reply: FastifyReply
+    ) => {
+      const { artist, album } = request.query;
+
+      app.logger.info({ artist, album }, 'Searching Discogs');
+
+      const results = await searchDiscogs(artist, album);
+
+      app.logger.info({ count: results.length }, 'Discogs search completed');
+      return results;
+    }
+  );
+
+  // POST /api/records/:id/fetch-discogs - Fetch and update record with Discogs data
+  fastify.post(
+    '/records/:id/fetch-discogs',
+    {
+      schema: {
+        description: 'Fetch and update record with Discogs data',
+        tags: ['records'],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: {
+            id: { type: 'string' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              artist: { type: 'string' },
+              album: { type: 'string' },
+              year: { type: 'integer' },
+              genre: { type: 'string' },
+              location: { type: 'string' },
+              discogsId: { type: 'string' },
+              coverUrl: { type: 'string' },
+              createdAt: { type: 'string' },
+              updatedAt: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (
+      request: FastifyRequest<{
+        Params: { id: string };
+      }>,
+      reply: FastifyReply
+    ) => {
+      const { id } = request.params;
+
+      app.logger.info({ recordId: id }, 'Fetching Discogs data for record');
+
+      const record = await app.db.query.records.findFirst({
+        where: eq(schema.records.id, id),
+      });
+
+      if (!record) {
+        app.logger.warn({ recordId: id }, 'Record not found');
+        reply.status(404);
+        return { error: 'Record not found' };
+      }
+
+      if (!record.discogsId) {
+        app.logger.warn({ recordId: id }, 'Record does not have a Discogs ID');
+        reply.status(400);
+        return { error: 'Record does not have a Discogs ID' };
+      }
+
+      const discogsData = await fetchDiscogsRelease(record.discogsId);
+
+      if (!discogsData) {
+        app.logger.warn(
+          { recordId: id, discogsId: record.discogsId },
+          'Failed to fetch Discogs data'
+        );
+        reply.status(400);
+        return { error: 'Failed to fetch Discogs data' };
+      }
+
+      const [updated] = await app.db
+        .update(schema.records)
+        .set({ coverUrl: discogsData.coverUrl })
+        .where(eq(schema.records.id, id))
+        .returning();
+
+      app.logger.info(
+        { recordId: id, coverUrl: discogsData.coverUrl },
+        'Discogs data fetched and record updated'
+      );
+      return updated;
+    }
+  );
+}

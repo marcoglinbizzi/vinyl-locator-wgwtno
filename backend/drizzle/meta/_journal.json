@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1768776007469,
+      "tag": "20260118224007_majestic_wilson_fisk",
+      "breakpoints": true
+    }
+  ]
+}
