@@ -181,8 +181,12 @@ function mapCsvColumns(headers: string[]): Record<string, number> {
   const locationColumns = ['location', 'where', 'shelf', 'storage'];
   const typeColumns = ['type', 'format', 'recordtype'];
   const genreColumns = ['genre', 'style', 'category'];
-  const yearColumns = ['year', 'released', 'releasedate', 'releasedate'];
+  const yearColumns = ['year', 'released', 'releasedate'];
   const discogsColumns = ['discogsid', 'discogs', 'discogsreleaseid'];
+  const itunesYearColumns = ['itunesyear', 'appleyear'];
+  const itunesGenreColumns = ['itunesgenre', 'applegenre'];
+  const itunesCoverColumns = ['itunesartworkurl', 'appleartworkurl', 'itunescover'];
+  const itunesAlbumUrlColumns = ['itunesalbumurl', 'applealbumurl', 'itunesurl', 'appleurl'];
 
   for (let i = 0; i < normalizedHeaders.length; i++) {
     const header = normalizedHeaders[i];
@@ -194,6 +198,10 @@ function mapCsvColumns(headers: string[]): Record<string, number> {
     else if (genreColumns.includes(header)) columnMap.genre = i;
     else if (yearColumns.includes(header)) columnMap.year = i;
     else if (discogsColumns.includes(header)) columnMap.discogsId = i;
+    else if (itunesYearColumns.includes(header)) columnMap.itunesYear = i;
+    else if (itunesGenreColumns.includes(header)) columnMap.itunesGenre = i;
+    else if (itunesCoverColumns.includes(header)) columnMap.itunesCover = i;
+    else if (itunesAlbumUrlColumns.includes(header)) columnMap.itunesAlbumUrl = i;
   }
 
   return columnMap;
@@ -352,6 +360,7 @@ export function register(app: App, fastify: FastifyInstance) {
                 type: { type: 'string' },
                 discogsId: { type: 'string' },
                 coverUrl: { type: 'string' },
+                itunesAlbumUrl: { type: 'string' },
                 createdAt: { type: 'string' },
                 updatedAt: { type: 'string' },
               },
@@ -436,6 +445,7 @@ export function register(app: App, fastify: FastifyInstance) {
             location: { type: 'string' },
             type: { type: 'string' },
             discogsId: { type: 'string' },
+            itunesAlbumUrl: { type: 'string' },
           },
         },
         response: {
@@ -451,6 +461,7 @@ export function register(app: App, fastify: FastifyInstance) {
               type: { type: 'string' },
               discogsId: { type: 'string' },
               coverUrl: { type: 'string' },
+              itunesAlbumUrl: { type: 'string' },
               createdAt: { type: 'string' },
               updatedAt: { type: 'string' },
             },
@@ -468,14 +479,15 @@ export function register(app: App, fastify: FastifyInstance) {
           location: string;
           type?: string;
           discogsId?: string;
+          itunesAlbumUrl?: string;
         };
       }>,
       reply: FastifyReply
     ) => {
-      const { artist, album, year, genre, location, type, discogsId } = request.body;
+      const { artist, album, year, genre, location, type, discogsId, itunesAlbumUrl } = request.body;
 
       app.logger.info(
-        { artist, album, location, discogsId },
+        { artist, album, location, discogsId, itunesAlbumUrl },
         'Creating new record'
       );
 
@@ -499,6 +511,7 @@ export function register(app: App, fastify: FastifyInstance) {
           type: type || null,
           discogsId: discogsId || null,
           coverUrl: coverUrl || null,
+          itunesAlbumUrl: itunesAlbumUrl || null,
         })
         .returning();
 
@@ -532,6 +545,7 @@ export function register(app: App, fastify: FastifyInstance) {
             location: { type: 'string' },
             type: { type: 'string' },
             discogsId: { type: 'string' },
+            itunesAlbumUrl: { type: 'string' },
           },
         },
         response: {
@@ -547,6 +561,7 @@ export function register(app: App, fastify: FastifyInstance) {
               type: { type: 'string' },
               discogsId: { type: 'string' },
               coverUrl: { type: 'string' },
+              itunesAlbumUrl: { type: 'string' },
               createdAt: { type: 'string' },
               updatedAt: { type: 'string' },
             },
@@ -565,12 +580,13 @@ export function register(app: App, fastify: FastifyInstance) {
           location?: string;
           type?: string;
           discogsId?: string;
+          itunesAlbumUrl?: string;
         };
       }>,
       reply: FastifyReply
     ) => {
       const { id } = request.params;
-      const { artist, album, year, genre, location, type, discogsId } = request.body;
+      const { artist, album, year, genre, location, type, discogsId, itunesAlbumUrl } = request.body;
 
       app.logger.info({ recordId: id }, 'Updating record');
 
@@ -583,6 +599,7 @@ export function register(app: App, fastify: FastifyInstance) {
       if (location !== undefined) updateData.location = location;
       if (type !== undefined) updateData.type = type;
       if (discogsId !== undefined) updateData.discogsId = discogsId;
+      if (itunesAlbumUrl !== undefined) updateData.itunesAlbumUrl = itunesAlbumUrl;
 
       let coverUrl: string | null | undefined;
 
@@ -968,6 +985,9 @@ export function register(app: App, fastify: FastifyInstance) {
         location?: string;
         type?: string;
         discogsId?: string;
+        coverUrl?: string;
+        itunesArtworkUrl?: string;
+        itunesAlbumUrl?: string;
       }> = [];
 
       try {
@@ -1048,9 +1068,42 @@ export function register(app: App, fastify: FastifyInstance) {
           if (columnMap.album !== undefined) record.album = columns[columnMap.album] || '';
           if (columnMap.location !== undefined) record.location = columns[columnMap.location] || '';
           if (columnMap.type !== undefined) record.type = columns[columnMap.type] || '';
-          if (columnMap.genre !== undefined) record.genre = columns[columnMap.genre] || '';
-          if (columnMap.year !== undefined) record.year = columns[columnMap.year] || '';
+
+          // Handle genre and year - iTunes data takes priority
+          let genre = '';
+          let year = '';
+
+          if (columnMap.genre !== undefined) genre = columns[columnMap.genre] || '';
+          if (columnMap.itunesGenre !== undefined) {
+            const itunesGenre = columns[columnMap.itunesGenre] || '';
+            if (itunesGenre) genre = itunesGenre; // iTunes genre takes priority
+          }
+          if (genre) record.genre = genre;
+
+          if (columnMap.year !== undefined) year = columns[columnMap.year] || '';
+          if (columnMap.itunesYear !== undefined) {
+            const itunesYear = columns[columnMap.itunesYear] || '';
+            if (itunesYear) year = itunesYear; // iTunes year takes priority
+          }
+          if (year) record.year = year;
+
+          // Handle cover URL - iTunes data takes priority
+          let coverUrl = '';
           if (columnMap.discogsId !== undefined) record.discogsId = columns[columnMap.discogsId] || '';
+
+          if (columnMap.itunesCover !== undefined) {
+            const itunesCover = columns[columnMap.itunesCover] || '';
+            if (itunesCover) {
+              record.coverUrl = itunesCover; // iTunes artwork takes priority
+              record.itunesArtworkUrl = itunesCover; // Store it for internal reference
+            }
+          }
+
+          // Handle iTunes album URL
+          if (columnMap.itunesAlbumUrl !== undefined) {
+            const itunesUrl = columns[columnMap.itunesAlbumUrl] || '';
+            if (itunesUrl) record.itunesAlbumUrl = itunesUrl;
+          }
 
           // Only add record if it has at least the required fields
           if (record.artist || record.album || record.location) {
@@ -1143,25 +1196,35 @@ export function register(app: App, fastify: FastifyInstance) {
                 );
               }
 
-              // Fetch Discogs data if discogsId is provided
-              let coverUrl: string | null = null;
-              if (row.discogsId && row.discogsId.trim()) {
+              // Determine final values with iTunes priority
+              let finalCoverUrl: string | null = row.coverUrl && row.coverUrl.trim() ? row.coverUrl.trim() : null;
+              let finalGenre = normalizedGenre;
+              let finalYear = year;
+
+              // If iTunes data was provided, it takes priority
+              if (row.itunesArtworkUrl && row.itunesArtworkUrl.trim()) {
+                finalCoverUrl = row.itunesArtworkUrl.trim();
+              }
+
+              // If no iTunes cover URL but we have a discogsId, fetch from Discogs
+              if (!finalCoverUrl && row.discogsId && row.discogsId.trim()) {
                 const discogsData = await fetchDiscogsRelease(row.discogsId.trim());
                 if (discogsData) {
-                  coverUrl = discogsData.coverUrl;
+                  finalCoverUrl = discogsData.coverUrl;
                 }
               }
 
-              // Create record with normalized data
+              // Create record with normalized data and iTunes priority
               await app.db.insert(schema.records).values({
                 artist: normalizedArtist,
                 album: normalizedAlbum,
-                year,
-                genre: normalizedGenre,
+                year: finalYear,
+                genre: finalGenre,
                 location: normalizedLocation,
                 type: normalizedType,
                 discogsId: row.discogsId && row.discogsId.trim() ? row.discogsId.trim() : null,
-                coverUrl,
+                coverUrl: finalCoverUrl,
+                itunesAlbumUrl: row.itunesAlbumUrl && row.itunesAlbumUrl.trim() ? row.itunesAlbumUrl.trim() : null,
               });
 
               imported++;

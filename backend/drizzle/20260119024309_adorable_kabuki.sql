@@ -1,0 +1,1 @@
+ALTER TABLE "records" ADD COLUMN "itunes_album_url" text;
