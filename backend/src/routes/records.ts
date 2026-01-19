@@ -169,6 +169,24 @@ function normalizeHeader(header: string): string {
 }
 
 /**
+ * Check if a value is an error indicator (#ERROR!)
+ */
+function isErrorValue(value: string | undefined): boolean {
+  if (!value) return false;
+  return value.trim().toLowerCase() === '#error!';
+}
+
+/**
+ * Clean cell value - convert #ERROR! to empty string, otherwise return trimmed value
+ */
+function cleanCellValue(value: string | undefined): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  if (trimmed.toLowerCase() === '#error!') return '';
+  return trimmed;
+}
+
+/**
  * Map CSV columns to expected field names
  */
 function mapCsvColumns(headers: string[]): Record<string, number> {
@@ -1063,45 +1081,64 @@ export function register(app: App, fastify: FastifyInstance) {
 
           const record: any = {};
 
-          // Map columns to fields
-          if (columnMap.artist !== undefined) record.artist = columns[columnMap.artist] || '';
-          if (columnMap.album !== undefined) record.album = columns[columnMap.album] || '';
-          if (columnMap.location !== undefined) record.location = columns[columnMap.location] || '';
-          if (columnMap.type !== undefined) record.type = columns[columnMap.type] || '';
+          // Map columns to fields - clean #ERROR! values
+          if (columnMap.artist !== undefined) {
+            const artistValue = cleanCellValue(columns[columnMap.artist]);
+            if (artistValue) record.artist = artistValue;
+          }
+          if (columnMap.album !== undefined) {
+            const albumValue = cleanCellValue(columns[columnMap.album]);
+            if (albumValue) record.album = albumValue;
+          }
+          if (columnMap.location !== undefined) {
+            const locationValue = cleanCellValue(columns[columnMap.location]);
+            if (locationValue) record.location = locationValue;
+          }
+          if (columnMap.type !== undefined) {
+            const typeValue = cleanCellValue(columns[columnMap.type]);
+            if (typeValue) record.type = typeValue;
+          }
 
           // Handle genre and year - iTunes data takes priority
           let genre = '';
           let year = '';
 
-          if (columnMap.genre !== undefined) genre = columns[columnMap.genre] || '';
+          if (columnMap.genre !== undefined) {
+            genre = cleanCellValue(columns[columnMap.genre]);
+          }
           if (columnMap.itunesGenre !== undefined) {
-            const itunesGenre = columns[columnMap.itunesGenre] || '';
+            const itunesGenre = cleanCellValue(columns[columnMap.itunesGenre]);
             if (itunesGenre) genre = itunesGenre; // iTunes genre takes priority
           }
           if (genre) record.genre = genre;
 
-          if (columnMap.year !== undefined) year = columns[columnMap.year] || '';
+          if (columnMap.year !== undefined) {
+            year = cleanCellValue(columns[columnMap.year]);
+          }
           if (columnMap.itunesYear !== undefined) {
-            const itunesYear = columns[columnMap.itunesYear] || '';
+            const itunesYear = cleanCellValue(columns[columnMap.itunesYear]);
             if (itunesYear) year = itunesYear; // iTunes year takes priority
           }
           if (year) record.year = year;
 
-          // Handle cover URL - iTunes data takes priority
-          let coverUrl = '';
-          if (columnMap.discogsId !== undefined) record.discogsId = columns[columnMap.discogsId] || '';
+          // Handle discogsId - clean #ERROR! values
+          if (columnMap.discogsId !== undefined) {
+            const discogsValue = cleanCellValue(columns[columnMap.discogsId]);
+            if (discogsValue) record.discogsId = discogsValue;
+          }
 
+          // Handle cover URL - iTunes data takes priority, clean #ERROR! values
           if (columnMap.itunesCover !== undefined) {
-            const itunesCover = columns[columnMap.itunesCover] || '';
+            const itunesCover = cleanCellValue(columns[columnMap.itunesCover]);
             if (itunesCover) {
               record.coverUrl = itunesCover; // iTunes artwork takes priority
               record.itunesArtworkUrl = itunesCover; // Store it for internal reference
             }
           }
 
-          // Handle iTunes album URL
+          // Handle iTunes album URL - clean #ERROR! values
           if (columnMap.itunesAlbumUrl !== undefined) {
-            const itunesUrl = columns[columnMap.itunesAlbumUrl] || '';
+            const itunesUrl = cleanCellValue(columns[columnMap.itunesAlbumUrl]);
             if (itunesUrl) record.itunesAlbumUrl = itunesUrl;
           }
 
