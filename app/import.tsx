@@ -16,17 +16,28 @@ import { BACKEND_URL } from '@/utils/api';
 import { colors } from '@/styles/commonStyles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+interface DuplicateInfo {
+  row: number;
+  artist: string;
+  album: string;
+  existingRecordId: string;
+  message: string;
+}
+
+interface ImportResult {
+  success: number;
+  failed: number;
+  errors: string[];
+  duplicates?: DuplicateInfo[];
+}
+
 export default function ImportScreen() {
   console.log('ImportScreen: Component rendered');
   
   const router = useRouter();
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadResult, setUploadResult] = useState<{
-    success: number;
-    failed: number;
-    errors: string[];
-  } | null>(null);
+  const [uploadResult, setUploadResult] = useState<ImportResult | null>(null);
 
   const pickDocument = async () => {
     console.log('ImportScreen: User tapped Pick CSV File button');
@@ -83,15 +94,23 @@ export default function ImportScreen() {
       console.log('ImportScreen: Upload response:', data);
 
       if (response.ok) {
-        setUploadResult({
+        const result: ImportResult = {
           success: data.imported || 0,
           failed: data.failed || 0,
           errors: data.errors || [],
-        });
-        Alert.alert(
-          'Import Complete',
-          `Successfully imported ${data.imported || 0} records. ${data.failed || 0} failed.`
-        );
+          duplicates: data.duplicates || [],
+        };
+        setUploadResult(result);
+        
+        let alertMessage = `Successfully imported ${data.imported || 0} records.`;
+        if (data.failed > 0) {
+          alertMessage += ` ${data.failed} failed.`;
+        }
+        if (data.duplicates && data.duplicates.length > 0) {
+          alertMessage += ` ${data.duplicates.length} duplicate(s) detected and imported.`;
+        }
+        
+        Alert.alert('Import Complete', alertMessage);
       } else {
         throw new Error(data.error || 'Upload failed');
       }
@@ -120,6 +139,7 @@ export default function ImportScreen() {
         <View style={styles.header}>
           <IconSymbol
             ios_icon_name="square.and.arrow.up"
+            android_material_icon_name="upload"
             size={64}
             color={colors.primary}
           />
@@ -143,11 +163,15 @@ export default function ImportScreen() {
           <Text style={styles.instructionsCode}>
             Pink Floyd, The Dark Side of the Moon, 1973, Rock, Shelf A, LP
           </Text>
+          <Text style={styles.instructionsNote}>
+            Note: All text will be converted to proper case (Title Case). Duplicates will be imported and flagged for your review.
+          </Text>
         </View>
 
         <TouchableOpacity style={styles.pickButton} onPress={pickDocument}>
           <IconSymbol
             ios_icon_name="doc.text"
+            android_material_icon_name="description"
             size={24}
             color={colors.background}
           />
@@ -160,6 +184,7 @@ export default function ImportScreen() {
           <View style={styles.fileInfo}>
             <IconSymbol
               ios_icon_name="checkmark.circle.fill"
+              android_material_icon_name="check-circle"
               size={24}
               color={colors.primary}
             />
@@ -179,6 +204,7 @@ export default function ImportScreen() {
               <React.Fragment>
                 <IconSymbol
                   ios_icon_name="arrow.up.circle.fill"
+                  android_material_icon_name="cloud-upload"
                   size={24}
                   color={colors.background}
                 />
@@ -194,6 +220,28 @@ export default function ImportScreen() {
             <Text style={styles.resultSuccess}>
               ✓ Successfully imported: {uploadResult.success}
             </Text>
+            
+            {uploadResult.duplicates && uploadResult.duplicates.length > 0 && (
+              <View style={styles.duplicatesSection}>
+                <Text style={styles.duplicatesTitle}>
+                  ⚠️ Duplicates Detected: {uploadResult.duplicates.length}
+                </Text>
+                <Text style={styles.duplicatesSubtitle}>
+                  These records were imported but match existing entries:
+                </Text>
+                <ScrollView style={styles.duplicatesList} nestedScrollEnabled>
+                  {uploadResult.duplicates.map((dup, index) => (
+                    <View key={index} style={styles.duplicateItem}>
+                      <Text style={styles.duplicateText}>
+                        Row {dup.row}: {dup.artist} - {dup.album}
+                      </Text>
+                      <Text style={styles.duplicateMessage}>{dup.message}</Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+            
             {uploadResult.failed > 0 && (
               <React.Fragment>
                 <Text style={styles.resultFailed}>
@@ -203,9 +251,7 @@ export default function ImportScreen() {
                   <View style={styles.errors}>
                     <Text style={styles.errorsTitle}>Errors:</Text>
                     {uploadResult.errors.map((error, index) => (
-                      <React.Fragment key={index}>
-                        <Text style={styles.errorText}>• {error}</Text>
-                      </React.Fragment>
+                      <Text key={index} style={styles.errorText}>• {error}</Text>
                     ))}
                   </View>
                 )}
@@ -271,6 +317,12 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 4,
     marginBottom: 8,
+  },
+  instructionsNote: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    marginTop: 8,
   },
   pickButton: {
     flexDirection: 'row',
@@ -341,6 +393,45 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.accent,
     marginBottom: 8,
+  },
+  duplicatesSection: {
+    marginTop: 12,
+    marginBottom: 12,
+    padding: 12,
+    backgroundColor: colors.background,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#FFA726',
+  },
+  duplicatesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFA726',
+    marginBottom: 4,
+  },
+  duplicatesSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 8,
+  },
+  duplicatesList: {
+    maxHeight: 200,
+  },
+  duplicateItem: {
+    marginBottom: 8,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.backgroundSecondary,
+  },
+  duplicateText: {
+    fontSize: 13,
+    color: colors.text,
+    fontWeight: '500',
+  },
+  duplicateMessage: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   errors: {
     marginTop: 8,

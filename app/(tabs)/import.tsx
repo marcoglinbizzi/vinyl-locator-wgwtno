@@ -16,6 +16,21 @@ import {
 } from 'react-native';
 import { BACKEND_URL } from '@/utils/api';
 
+interface DuplicateInfo {
+  row: number;
+  artist: string;
+  album: string;
+  existingRecordId: string;
+  message: string;
+}
+
+interface ImportResultData {
+  success: boolean;
+  imported: number;
+  errors: Array<{ row: number; error: string }>;
+  duplicates?: DuplicateInfo[];
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -145,16 +160,57 @@ const styles = StyleSheet.create({
     color: '#FF5252',
     marginBottom: 4,
   },
+  duplicatesSection: {
+    marginTop: 12,
+    marginBottom: 12,
+    padding: 12,
+    backgroundColor: colors.background,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#FFA726',
+  },
+  duplicatesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFA726',
+    marginBottom: 4,
+  },
+  duplicatesSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 8,
+  },
+  duplicatesList: {
+    maxHeight: 200,
+  },
+  duplicateItem: {
+    marginBottom: 8,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.cardBackground,
+  },
+  duplicateText: {
+    fontSize: 13,
+    color: colors.text,
+    fontWeight: '500',
+  },
+  duplicateMessage: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  noteText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    marginTop: 8,
+  },
 });
 
 export default function ImportScreen() {
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [importResult, setImportResult] = useState<{
-    success: boolean;
-    imported: number;
-    errors: Array<{ row: number; error: string }>;
-  } | null>(null);
+  const [importResult, setImportResult] = useState<ImportResultData | null>(null);
 
   console.log('[ImportScreen] Rendered');
 
@@ -219,22 +275,18 @@ export default function ImportScreen() {
       
       setImportResult(result);
       
+      let alertMessage = `Successfully imported ${result.imported} record${result.imported !== 1 ? 's' : ''}.`;
+      if (result.errors && result.errors.length > 0) {
+        alertMessage += ` ${result.errors.length} row${result.errors.length !== 1 ? 's' : ''} had errors.`;
+      }
+      if (result.duplicates && result.duplicates.length > 0) {
+        alertMessage += ` ${result.duplicates.length} duplicate${result.duplicates.length !== 1 ? 's' : ''} detected.`;
+      }
+      
       if (result.success && result.imported > 0) {
-        Alert.alert(
-          'Success!',
-          `Successfully imported ${result.imported} record${result.imported !== 1 ? 's' : ''}.${
-            result.errors && result.errors.length > 0
-              ? ` ${result.errors.length} row${result.errors.length !== 1 ? 's' : ''} had errors.`
-              : ''
-          }`,
-          [{ text: 'OK' }]
-        );
+        Alert.alert('Success!', alertMessage, [{ text: 'OK' }]);
       } else if (result.errors && result.errors.length > 0) {
-        Alert.alert(
-          'Import Failed',
-          'No records were imported. Please check the error details below.',
-          [{ text: 'OK' }]
-        );
+        Alert.alert('Import Failed', 'No records were imported. Please check the error details below.', [{ text: 'OK' }]);
       }
     } catch (error) {
       console.error('[ImportScreen] Upload failed:', error);
@@ -270,6 +322,7 @@ export default function ImportScreen() {
           <View style={styles.uploadIcon}>
             <IconSymbol
               ios_icon_name="doc.text.fill"
+              android_material_icon_name="description"
               size={48}
               color={colors.primary}
             />
@@ -282,6 +335,7 @@ export default function ImportScreen() {
           >
             <IconSymbol
               ios_icon_name="folder.fill"
+              android_material_icon_name="folder"
               size={20}
               color="#FFFFFF"
             />
@@ -319,6 +373,27 @@ export default function ImportScreen() {
               <Text style={styles.successText}>
                 ✓ Successfully imported {importResult.imported} record{importResult.imported !== 1 ? 's' : ''}
               </Text>
+            )}
+
+            {importResult.duplicates && importResult.duplicates.length > 0 && (
+              <View style={styles.duplicatesSection}>
+                <Text style={styles.duplicatesTitle}>
+                  ⚠️ Duplicates Detected: {importResult.duplicates.length}
+                </Text>
+                <Text style={styles.duplicatesSubtitle}>
+                  These records were imported but match existing entries:
+                </Text>
+                <ScrollView style={styles.duplicatesList} nestedScrollEnabled>
+                  {importResult.duplicates.map((dup, index) => (
+                    <View key={index} style={styles.duplicateItem}>
+                      <Text style={styles.duplicateText}>
+                        Row {dup.row}: {dup.artist} - {dup.album}
+                      </Text>
+                      <Text style={styles.duplicateMessage}>{dup.message}</Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
             )}
 
             {importResult.errors && importResult.errors.length > 0 && (
@@ -381,6 +456,10 @@ export default function ImportScreen() {
               Pink Floyd,The Wall,1979,Rock,Shelf A2,Original Pressing,789012
             </Text>
           </View>
+
+          <Text style={styles.noteText}>
+            Note: All text will be automatically converted to proper case (Title Case). Duplicates will be imported and flagged for your review.
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
