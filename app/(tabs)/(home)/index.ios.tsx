@@ -406,9 +406,6 @@ export default function CollectionScreen() {
                         {record.year && (
                           <Text style={styles.metaText}>{record.year}</Text>
                         )}
-                        {record.type && (
-                          <Text style={styles.typeBadge}>{record.type}</Text>
-                        )}
                         <Text style={styles.locationBadge}>{record.location}</Text>
                       </View>
                     </View>
@@ -628,11 +625,6 @@ const styles = StyleSheet.create({
   metaText: {
     color: colors.textSecondary,
     fontSize: 12,
-  },
-  typeBadge: {
-    color: colors.accent,
-    fontSize: 12,
-    fontWeight: '600',
   },
   locationBadge: {
     color: colors.primary,
