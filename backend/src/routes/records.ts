@@ -90,6 +90,56 @@ async function fetchDiscogsRelease(discogsId: string): Promise<{ coverUrl: strin
   }
 }
 
+/**
+ * Convert text to proper case (title case) with special handling for acronyms and common words
+ * Examples: "the beatles" → "The Beatles", "ABBEY ROAD" → "Abbey Road", "LP" → "LP"
+ */
+function toProperCase(text: string): string {
+  if (!text) return text;
+
+  // Acronyms and special words that should remain uppercase
+  const acronyms = new Set(['LP', 'EP', 'CD', 'DVD', 'USB', 'ID', 'URL', 'API', 'HTML', 'CSS', 'JS']);
+
+  return text
+    .split(/\s+/)
+    .map((word) => {
+      // Check if entire word is an acronym
+      if (acronyms.has(word.toUpperCase())) {
+        return word.toUpperCase();
+      }
+
+      // Handle words with internal capitals (like McCartney, McDonald's)
+      if (/[a-z][A-Z]/.test(word)) {
+        return word; // Preserve as-is if it has camelCase or similar
+      }
+
+      // Standard title case: first letter uppercase, rest lowercase
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(' ');
+}
+
+/**
+ * Check if a record with the same artist and album already exists (case-insensitive)
+ */
+async function findDuplicateRecord(
+  db: App['db'],
+  artist: string,
+  album: string
+): Promise<{ id: string } | null> {
+  const normalizedArtist = artist.toLowerCase().trim();
+  const normalizedAlbum = album.toLowerCase().trim();
+
+  const existing = await db.query.records.findFirst({
+    where: and(
+      ilike(schema.records.artist, normalizedArtist),
+      ilike(schema.records.album, normalizedAlbum)
+    ),
+  });
+
+  return existing || null;
+}
+
 export function register(app: App, fastify: FastifyInstance) {
   // GET /api/records - Returns all records with optional filtering
   fastify.get(
@@ -627,6 +677,19 @@ export function register(app: App, fastify: FastifyInstance) {
                   },
                 },
               },
+              duplicates: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    row: { type: 'integer' },
+                    artist: { type: 'string' },
+                    album: { type: 'string' },
+                    existingRecordId: { type: 'string' },
+                    message: { type: 'string' },
+                  },
+                },
+              },
             },
           },
         },
@@ -660,6 +723,7 @@ export function register(app: App, fastify: FastifyInstance) {
         discogsId?: string;
       }> = [];
       const errors: Array<{ row: number; error: string }> = [];
+      const duplicates: Array<{ row: number; artist: string; album: string; existingRecordId: string; message: string }> = [];
 
       parser.on('readable', function () {
         let record;
@@ -703,6 +767,13 @@ export function register(app: App, fastify: FastifyInstance) {
             continue;
           }
 
+          // Apply proper case normalization to text fields
+          const normalizedArtist = toProperCase(row.artist.trim());
+          const normalizedAlbum = toProperCase(row.album.trim());
+          const normalizedGenre = row.genre && row.genre.trim() ? toProperCase(row.genre.trim()) : null;
+          const normalizedLocation = toProperCase(row.location.trim());
+          const normalizedType = row.type && row.type.trim() ? toProperCase(row.type.trim()) : null;
+
           // Validate year if provided
           let year: number | null = null;
           if (row.year && row.year.trim()) {
@@ -711,6 +782,23 @@ export function register(app: App, fastify: FastifyInstance) {
               errors.push({ row: rowNumber, error: 'Invalid year value (must be a number)' });
               continue;
             }
+          }
+
+          // Check for duplicates (case-insensitive)
+          const existingRecord = await findDuplicateRecord(app.db, normalizedArtist, normalizedAlbum);
+
+          if (existingRecord) {
+            duplicates.push({
+              row: rowNumber,
+              artist: normalizedArtist,
+              album: normalizedAlbum,
+              existingRecordId: existingRecord.id,
+              message: `Record with artist "${normalizedArtist}" and album "${normalizedAlbum}" already exists`,
+            });
+            app.logger.info(
+              { row: rowNumber, artist: normalizedArtist, album: normalizedAlbum, existingId: existingRecord.id },
+              'Duplicate record detected but still importing'
+            );
           }
 
           // Fetch Discogs data if discogsId is provided
@@ -722,22 +810,22 @@ export function register(app: App, fastify: FastifyInstance) {
             }
           }
 
-          // Create record
+          // Create record with normalized data
           await app.db.insert(schema.records).values({
-            artist: row.artist.trim(),
-            album: row.album.trim(),
+            artist: normalizedArtist,
+            album: normalizedAlbum,
             year,
-            genre: row.genre && row.genre.trim() ? row.genre.trim() : null,
-            location: row.location.trim(),
-            type: row.type && row.type.trim() ? row.type.trim() : null,
+            genre: normalizedGenre,
+            location: normalizedLocation,
+            type: normalizedType,
             discogsId: row.discogsId && row.discogsId.trim() ? row.discogsId.trim() : null,
             coverUrl,
           });
 
           imported++;
           app.logger.info(
-            { row: rowNumber, artist: row.artist, album: row.album },
-            'Record imported'
+            { row: rowNumber, artist: normalizedArtist, album: normalizedAlbum },
+            'Record imported with case normalization'
           );
         } catch (error) {
           app.logger.error(
@@ -751,7 +839,7 @@ export function register(app: App, fastify: FastifyInstance) {
       }
 
       app.logger.info(
-        { imported, errorCount: errors.length },
+        { imported, errorCount: errors.length, duplicateCount: duplicates.length },
         'CSV import completed'
       );
 
@@ -759,6 +847,7 @@ export function register(app: App, fastify: FastifyInstance) {
         success: true,
         imported,
         errors,
+        duplicates,
       };
     }
   );
