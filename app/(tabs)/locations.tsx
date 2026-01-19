@@ -8,31 +8,23 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { colors } from '@/styles/commonStyles';
-import { LocationData, VinylRecord } from '@/types/Record';
+import { LocationData } from '@/types/Record';
 import { IconSymbol } from '@/components/IconSymbol';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function LocationsScreen() {
   console.log('LocationsScreen: Component rendered');
   
+  const router = useRouter();
   const [locations, setLocations] = useState<LocationData[]>([]);
-  const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
-  const [locationRecords, setLocationRecords] = useState<VinylRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     console.log('LocationsScreen: Fetching locations on mount');
     fetchLocations();
   }, []);
-
-  useEffect(() => {
-    if (selectedLocation) {
-      console.log('LocationsScreen: Fetching records for location:', selectedLocation);
-      fetchLocationRecords(selectedLocation);
-    }
-  }, [selectedLocation]);
 
   const fetchLocations = async () => {
     console.log('LocationsScreen: fetchLocations called');
@@ -51,29 +43,9 @@ export default function LocationsScreen() {
     }
   };
 
-  const fetchLocationRecords = async (location: string) => {
-    console.log('LocationsScreen: fetchLocationRecords called for:', location);
-    try {
-      const { apiCall } = await import('@/utils/api');
-      
-      // Fetch records for specific location from backend
-      const data = await apiCall<VinylRecord[]>(`/records?location=${encodeURIComponent(location)}`);
-      
-      setLocationRecords(data);
-      console.log('LocationsScreen: Records fetched for location', data.length);
-    } catch (error) {
-      console.error('LocationsScreen: Error fetching location records:', error);
-    }
-  };
-
   const handleLocationPress = (location: string) => {
     console.log('LocationsScreen: User tapped location:', location);
-    if (selectedLocation === location) {
-      setSelectedLocation(null);
-      setLocationRecords([]);
-    } else {
-      setSelectedLocation(location);
-    }
+    router.push(`/location/${encodeURIComponent(location)}`);
   };
 
   return (
@@ -102,75 +74,43 @@ export default function LocationsScreen() {
           {/* Location Grid */}
           <View style={styles.locationGrid}>
             {locations.map((loc, index) => (
-              <React.Fragment key={loc.location}>
+              <React.Fragment key={index}>
                 <TouchableOpacity
-                  style={[
-                    styles.locationCard,
-                    selectedLocation === loc.location && styles.locationCardActive,
-                  ]}
+                  style={styles.locationCard}
                   onPress={() => handleLocationPress(loc.location)}
                 >
                   <View style={styles.locationHeader}>
                     <IconSymbol
                       ios_icon_name="location.fill"
+                      android_material_icon_name="location-on"
                       size={24}
-                      color={selectedLocation === loc.location ? colors.background : colors.primary}
+                      color={colors.primary}
                     />
-                    <Text
-                      style={[
-                        styles.locationName,
-                        selectedLocation === loc.location && styles.locationNameActive,
-                      ]}
-                    >
+                    <Text style={styles.locationName}>
                       {loc.location}
                     </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.locationCount,
-                      selectedLocation === loc.location && styles.locationCountActive,
-                    ]}
-                  >
+                  <Text style={styles.locationCount}>
                     {loc.count} {loc.count === 1 ? 'record' : 'records'}
                   </Text>
+                  <View style={styles.chevronContainer}>
+                    <IconSymbol
+                      ios_icon_name="chevron.right"
+                      android_material_icon_name="chevron-right"
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                  </View>
                 </TouchableOpacity>
               </React.Fragment>
             ))}
           </View>
 
-          {/* Selected Location Records */}
-          {selectedLocation && (
-            <View style={styles.recordsSection}>
-              <Text style={styles.recordsSectionTitle}>
-                Records in {selectedLocation}
-              </Text>
-              <View style={styles.recordsList}>
-                {locationRecords.map((record, index) => (
-                  <React.Fragment key={record.id}>
-                    <View style={styles.recordItem}>
-                      <View style={styles.recordItemInfo}>
-                        <Text style={styles.recordItemAlbum}>{record.album}</Text>
-                        <Text style={styles.recordItemArtist}>{record.artist}</Text>
-                        {record.year && (
-                          <Text style={styles.recordItemYear}>{record.year}</Text>
-                        )}
-                      </View>
-                      <IconSymbol
-                        ios_icon_name="chevron.right"
-                        size={20}
-                        color={colors.textSecondary}
-                      />
-                    </View>
-                  </React.Fragment>
-                ))}
-              </View>
-            </View>
-          )}
-
           {locations.length === 0 && (
             <View style={styles.emptyState}>
               <IconSymbol
                 ios_icon_name="map"
+                android_material_icon_name="map"
                 size={64}
                 color={colors.textSecondary}
               />
@@ -227,10 +167,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 2,
     borderColor: colors.border,
-  },
-  locationCardActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    position: 'relative',
   },
   locationHeader: {
     flexDirection: 'row',
@@ -244,54 +181,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
-  locationNameActive: {
-    color: colors.background,
-  },
   locationCount: {
     color: colors.textSecondary,
     fontSize: 14,
   },
-  locationCountActive: {
-    color: colors.background,
-    opacity: 0.9,
-  },
-  recordsSection: {
-    marginTop: 32,
-  },
-  recordsSectionTitle: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 16,
-  },
-  recordsList: {
-    gap: 12,
-  },
-  recordItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.backgroundSecondary,
-    borderRadius: 8,
-    padding: 16,
-  },
-  recordItemInfo: {
-    flex: 1,
-  },
-  recordItemAlbum: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  recordItemArtist: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  recordItemYear: {
-    color: colors.textSecondary,
-    fontSize: 12,
+  chevronContainer: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
   },
   emptyState: {
     flex: 1,

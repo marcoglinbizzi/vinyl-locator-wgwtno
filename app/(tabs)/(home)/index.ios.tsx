@@ -35,6 +35,7 @@ export default function CollectionScreen() {
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   
   const [genres, setGenres] = useState<string[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
@@ -181,6 +182,11 @@ export default function CollectionScreen() {
     setViewMode(newMode);
   };
 
+  const toggleFilters = () => {
+    console.log('CollectionScreen (iOS): Toggling filters visibility');
+    setShowFilters(!showFilters);
+  };
+
   const hasActiveFilters = searchQuery || selectedGenre || selectedLocation || selectedYear || selectedType;
 
   return (
@@ -249,92 +255,118 @@ export default function CollectionScreen() {
         ) : null}
       </View>
 
-      {/* Filter Dropdowns */}
-      <View style={styles.filtersContainer}>
-        <View style={styles.filtersRow}>
-          {/* Type Filter */}
-          <View style={styles.filterDropdown}>
-            <Text style={styles.filterLabel}>Type</Text>
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={selectedType || 'all'}
-                onValueChange={(value) => setSelectedType(value === 'all' ? null : value)}
-                style={styles.picker}
-                itemStyle={styles.pickerItem}
-              >
-                <Picker.Item label="All" value="all" />
-                {types.map((type, index) => (
-                  <Picker.Item key={index} label={type} value={type} />
-                ))}
-              </Picker>
-            </View>
-          </View>
-
-          {/* Genre Filter */}
-          <View style={styles.filterDropdown}>
-            <Text style={styles.filterLabel}>Genre</Text>
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={selectedGenre || 'all'}
-                onValueChange={(value) => setSelectedGenre(value === 'all' ? null : value)}
-                style={styles.picker}
-                itemStyle={styles.pickerItem}
-              >
-                <Picker.Item label="All" value="all" />
-                {genres.map((genre, index) => (
-                  <Picker.Item key={index} label={genre} value={genre} />
-                ))}
-              </Picker>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.filtersRow}>
-          {/* Location Filter */}
-          <View style={styles.filterDropdown}>
-            <Text style={styles.filterLabel}>Location</Text>
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={selectedLocation || 'all'}
-                onValueChange={(value) => setSelectedLocation(value === 'all' ? null : value)}
-                style={styles.picker}
-                itemStyle={styles.pickerItem}
-              >
-                <Picker.Item label="All" value="all" />
-                {locations.map((location, index) => (
-                  <Picker.Item key={index} label={location} value={location} />
-                ))}
-              </Picker>
-            </View>
-          </View>
-
-          {/* Year Filter */}
-          <View style={styles.filterDropdown}>
-            <Text style={styles.filterLabel}>Year</Text>
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={selectedYear || 'all'}
-                onValueChange={(value) => setSelectedYear(value === 'all' ? null : value)}
-                style={styles.picker}
-                itemStyle={styles.pickerItem}
-              >
-                <Picker.Item label="All" value="all" />
-                {years.map((year, index) => (
-                  <Picker.Item key={index} label={year} value={year} />
-                ))}
-              </Picker>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* Clear Filters and View Toggle */}
-      <View style={styles.controlsRow}>
+      {/* Filters Toggle Button */}
+      <View style={styles.filtersToggleContainer}>
+        <TouchableOpacity style={styles.filtersToggleButton} onPress={toggleFilters}>
+          <IconSymbol
+            ios_icon_name="line.3.horizontal.decrease.circle"
+            android_material_icon_name="filter-list"
+            size={20}
+            color={hasActiveFilters ? colors.primary : colors.text}
+          />
+          <Text style={[styles.filtersToggleText, hasActiveFilters && styles.filtersToggleTextActive]}>
+            Filters {hasActiveFilters && '•'}
+          </Text>
+          <IconSymbol
+            ios_icon_name={showFilters ? "chevron.up" : "chevron.down"}
+            android_material_icon_name={showFilters ? "expand-less" : "expand-more"}
+            size={20}
+            color={colors.text}
+          />
+        </TouchableOpacity>
         {hasActiveFilters && (
           <TouchableOpacity style={styles.clearFiltersButton} onPress={clearFilters}>
-            <Text style={styles.clearFiltersText}>Clear Filters</Text>
+            <Text style={styles.clearFiltersText}>Clear</Text>
           </TouchableOpacity>
         )}
+      </View>
+
+      {/* Filter Dropdowns - Collapsible */}
+      {showFilters && (
+        <View style={styles.filtersContainer}>
+          <View style={styles.filtersRow}>
+            {/* Type Filter */}
+            <View style={styles.filterDropdown}>
+              <Text style={styles.filterLabel}>Type</Text>
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={selectedType || 'all'}
+                  onValueChange={(value) => setSelectedType(value === 'all' ? null : value)}
+                  style={styles.picker}
+                  itemStyle={styles.pickerItem}
+                >
+                  <Picker.Item label="All" value="all" />
+                  {types.map((type, index) => (
+                    <Picker.Item key={index} label={type} value={type} />
+                  ))}
+                </Picker>
+              </View>
+            </View>
+
+            {/* Genre Filter */}
+            <View style={styles.filterDropdown}>
+              <Text style={styles.filterLabel}>Genre</Text>
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={selectedGenre || 'all'}
+                  onValueChange={(value) => setSelectedGenre(value === 'all' ? null : value)}
+                  style={styles.picker}
+                  itemStyle={styles.pickerItem}
+                >
+                  <Picker.Item label="All" value="all" />
+                  {genres.map((genre, index) => (
+                    <Picker.Item key={index} label={genre} value={genre} />
+                  ))}
+                </Picker>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.filtersRow}>
+            {/* Location Filter */}
+            <View style={styles.filterDropdown}>
+              <Text style={styles.filterLabel}>Location</Text>
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={selectedLocation || 'all'}
+                  onValueChange={(value) => setSelectedLocation(value === 'all' ? null : value)}
+                  style={styles.picker}
+                  itemStyle={styles.pickerItem}
+                >
+                  <Picker.Item label="All" value="all" />
+                  {locations.map((location, index) => (
+                    <Picker.Item key={index} label={location} value={location} />
+                  ))}
+                </Picker>
+              </View>
+            </View>
+
+            {/* Year Filter */}
+            <View style={styles.filterDropdown}>
+              <Text style={styles.filterLabel}>Year</Text>
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={selectedYear || 'all'}
+                  onValueChange={(value) => setSelectedYear(value === 'all' ? null : value)}
+                  style={styles.picker}
+                  itemStyle={styles.pickerItem}
+                >
+                  <Picker.Item label="All" value="all" />
+                  {years.map((year, index) => (
+                    <Picker.Item key={index} label={year} value={year} />
+                  ))}
+                </Picker>
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* View Toggle */}
+      <View style={styles.controlsRow}>
+        <Text style={styles.resultCount}>
+          {filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'}
+        </Text>
         <View style={{ flex: 1 }} />
         <TouchableOpacity style={styles.viewToggleButton} onPress={toggleViewMode}>
           <IconSymbol
@@ -354,10 +386,6 @@ export default function CollectionScreen() {
         </View>
       ) : (
         <ScrollView style={styles.recordsContainer} contentContainerStyle={styles.recordsContent}>
-          <Text style={styles.resultCount}>
-            {filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'}
-          </Text>
-          
           {viewMode === 'grid' ? (
             <View style={styles.grid}>
               {filteredRecords.map((record, index) => (
@@ -475,6 +503,45 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 16,
   },
+  filtersToggleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    gap: 12,
+  },
+  filtersToggleButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.backgroundSecondary,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filtersToggleText: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  filtersToggleTextActive: {
+    color: colors.primary,
+  },
+  clearFiltersButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: colors.accent,
+    borderRadius: 10,
+  },
+  clearFiltersText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
   filtersContainer: {
     paddingHorizontal: 16,
     marginBottom: 12,
@@ -512,16 +579,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 12,
   },
-  clearFiltersButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  clearFiltersText: {
-    color: colors.accent,
+  resultCount: {
+    color: colors.textSecondary,
     fontSize: 14,
-    fontWeight: '600',
   },
   viewToggleButton: {
     flexDirection: 'row',
@@ -543,11 +605,6 @@ const styles = StyleSheet.create({
   recordsContent: {
     paddingHorizontal: 16,
     paddingBottom: 100,
-  },
-  resultCount: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    marginBottom: 12,
   },
   grid: {
     flexDirection: 'row',
