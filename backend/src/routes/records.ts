@@ -1254,4 +1254,134 @@ export function register(app: App, fastify: FastifyInstance) {
       }
     }
   );
+
+  // POST /api/records/scan-collection - Scan collection for Discogs data
+  fastify.post(
+    '/records/scan-collection',
+    {
+      schema: {
+        description: 'Scan collection and update records with Discogs data',
+        tags: ['records'],
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              scanned: { type: 'integer' },
+              updated: { type: 'integer' },
+              skipped: { type: 'integer' },
+              message: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      app.logger.info('Starting collection scan');
+
+      try {
+        // Fetch all records from the database
+        const allRecords = await app.db.select().from(schema.records);
+        app.logger.info({ totalRecords: allRecords.length }, 'Fetched all records for scanning');
+
+        let scanned = 0;
+        let updated = 0;
+        let skipped = 0;
+
+        // Process each record
+        for (const record of allRecords) {
+          try {
+            // Skip if already has discogsId or coverUrl
+            if (record.discogsId && record.coverUrl) {
+              app.logger.debug(
+                { recordId: record.id, artist: record.artist, album: record.album },
+                'Record already has Discogs data, skipping'
+              );
+              skipped++;
+              continue;
+            }
+
+            // Need artist and album to search
+            if (!record.artist || !record.album) {
+              app.logger.debug(
+                { recordId: record.id },
+                'Record missing artist or album, skipping'
+              );
+              skipped++;
+              continue;
+            }
+
+            scanned++;
+
+            // Search Discogs for this record
+            app.logger.info(
+              { recordId: record.id, artist: record.artist, album: record.album },
+              'Searching Discogs for record'
+            );
+
+            const searchResults = await searchDiscogs(record.artist, record.album);
+
+            if (searchResults.length === 0) {
+              app.logger.info(
+                { recordId: record.id, artist: record.artist, album: record.album },
+                'No Discogs results found for record'
+              );
+              continue;
+            }
+
+            // Use the first/best match
+            const bestMatch = searchResults[0];
+            app.logger.info(
+              {
+                recordId: record.id,
+                discogsId: bestMatch.id,
+                title: bestMatch.title,
+              },
+              'Found Discogs match'
+            );
+
+            // Update the record with Discogs data
+            const [updatedRecord] = await app.db
+              .update(schema.records)
+              .set({
+                discogsId: bestMatch.id,
+                coverUrl: bestMatch.coverUrl,
+              })
+              .where(eq(schema.records.id, record.id))
+              .returning();
+
+            updated++;
+            app.logger.info(
+              { recordId: record.id, discogsId: bestMatch.id, coverUrl: bestMatch.coverUrl },
+              'Record updated with Discogs data'
+            );
+          } catch (recordError) {
+            app.logger.error(
+              { recordId: record.id, err: recordError },
+              'Error scanning record'
+            );
+            // Continue with next record on error
+            continue;
+          }
+        }
+
+        app.logger.info(
+          { scanned, updated, skipped, total: allRecords.length },
+          'Collection scan completed'
+        );
+
+        return {
+          success: true,
+          scanned,
+          updated,
+          skipped,
+          message: `Scan completed: ${scanned} scanned, ${updated} updated, ${skipped} skipped`,
+        };
+      } catch (error) {
+        app.logger.error({ err: error }, 'Collection scan failed');
+        reply.status(500);
+        return { error: 'Failed to scan collection' };
+      }
+    }
+  );
 }
