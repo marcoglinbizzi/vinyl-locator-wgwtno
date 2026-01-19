@@ -5,6 +5,7 @@ import { VinylRecord } from '@/types/Record';
 import { IconSymbol } from '@/components/IconSymbol';
 import React, { useState, useEffect } from 'react';
 import { Stack, useRouter } from 'expo-router';
+import { Picker } from '@react-native-picker/picker';
 import {
   View,
   Text,
@@ -253,113 +254,84 @@ export default function CollectionScreen() {
         ) : null}
       </View>
 
-      {/* Filter Pills */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filtersContainer}
-        contentContainerStyle={styles.filtersContent}
-      >
-        {/* Type Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Type:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedType && styles.filterPillActive]}
-            onPress={() => setSelectedType(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedType && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {types.map((type, index) => (
-            <React.Fragment key={index}>
-              <TouchableOpacity
-                style={[styles.filterPill, selectedType === type && styles.filterPillActive]}
-                onPress={() => setSelectedType(type)}
+      {/* Filter Dropdowns */}
+      <View style={styles.filtersContainer}>
+        <View style={styles.filtersRow}>
+          {/* Type Filter */}
+          <View style={styles.filterDropdown}>
+            <Text style={styles.filterLabel}>Type</Text>
+            <View style={styles.pickerContainer}>
+              <Picker
+                selectedValue={selectedType || 'all'}
+                onValueChange={(value) => setSelectedType(value === 'all' ? null : value)}
+                style={styles.picker}
+                dropdownIconColor={colors.text}
               >
-                <Text style={[styles.filterPillText, selectedType === type && styles.filterPillTextActive]}>
-                  {type}
-                </Text>
-              </TouchableOpacity>
-            </React.Fragment>
-          ))}
+                <Picker.Item label="All" value="all" />
+                {types.map((type, index) => (
+                  <Picker.Item key={index} label={type} value={type} />
+                ))}
+              </Picker>
+            </View>
+          </View>
+
+          {/* Genre Filter */}
+          <View style={styles.filterDropdown}>
+            <Text style={styles.filterLabel}>Genre</Text>
+            <View style={styles.pickerContainer}>
+              <Picker
+                selectedValue={selectedGenre || 'all'}
+                onValueChange={(value) => setSelectedGenre(value === 'all' ? null : value)}
+                style={styles.picker}
+                dropdownIconColor={colors.text}
+              >
+                <Picker.Item label="All" value="all" />
+                {genres.map((genre, index) => (
+                  <Picker.Item key={index} label={genre} value={genre} />
+                ))}
+              </Picker>
+            </View>
+          </View>
         </View>
 
-        {/* Genre Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Genre:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedGenre && styles.filterPillActive]}
-            onPress={() => setSelectedGenre(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedGenre && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {genres.map((genre, index) => (
-            <React.Fragment key={index}>
-              <TouchableOpacity
-                style={[styles.filterPill, selectedGenre === genre && styles.filterPillActive]}
-                onPress={() => setSelectedGenre(genre)}
+        <View style={styles.filtersRow}>
+          {/* Location Filter */}
+          <View style={styles.filterDropdown}>
+            <Text style={styles.filterLabel}>Location</Text>
+            <View style={styles.pickerContainer}>
+              <Picker
+                selectedValue={selectedLocation || 'all'}
+                onValueChange={(value) => setSelectedLocation(value === 'all' ? null : value)}
+                style={styles.picker}
+                dropdownIconColor={colors.text}
               >
-                <Text style={[styles.filterPillText, selectedGenre === genre && styles.filterPillTextActive]}>
-                  {genre}
-                </Text>
-              </TouchableOpacity>
-            </React.Fragment>
-          ))}
-        </View>
+                <Picker.Item label="All" value="all" />
+                {locations.map((location, index) => (
+                  <Picker.Item key={index} label={location} value={location} />
+                ))}
+              </Picker>
+            </View>
+          </View>
 
-        {/* Location Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Location:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedLocation && styles.filterPillActive]}
-            onPress={() => setSelectedLocation(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedLocation && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {locations.map((location, index) => (
-            <React.Fragment key={index}>
-              <TouchableOpacity
-                style={[styles.filterPill, selectedLocation === location && styles.filterPillActive]}
-                onPress={() => setSelectedLocation(location)}
+          {/* Year Filter */}
+          <View style={styles.filterDropdown}>
+            <Text style={styles.filterLabel}>Year</Text>
+            <View style={styles.pickerContainer}>
+              <Picker
+                selectedValue={selectedYear || 'all'}
+                onValueChange={(value) => setSelectedYear(value === 'all' ? null : value)}
+                style={styles.picker}
+                dropdownIconColor={colors.text}
               >
-                <Text style={[styles.filterPillText, selectedLocation === location && styles.filterPillTextActive]}>
-                  {location}
-                </Text>
-              </TouchableOpacity>
-            </React.Fragment>
-          ))}
+                <Picker.Item label="All" value="all" />
+                {years.map((year, index) => (
+                  <Picker.Item key={index} label={year} value={year} />
+                ))}
+              </Picker>
+            </View>
+          </View>
         </View>
-
-        {/* Year Filter */}
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterLabel}>Year:</Text>
-          <TouchableOpacity
-            style={[styles.filterPill, !selectedYear && styles.filterPillActive]}
-            onPress={() => setSelectedYear(null)}
-          >
-            <Text style={[styles.filterPillText, !selectedYear && styles.filterPillTextActive]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {years.map((year, index) => (
-            <React.Fragment key={index}>
-              <TouchableOpacity
-                style={[styles.filterPill, selectedYear === year && styles.filterPillActive]}
-                onPress={() => setSelectedYear(year)}
-              >
-                <Text style={[styles.filterPillText, selectedYear === year && styles.filterPillTextActive]}>
-                  {year}
-                </Text>
-              </TouchableOpacity>
-            </React.Fragment>
-          ))}
-        </View>
-      </ScrollView>
+      </View>
 
       {/* Clear Filters and View Toggle */}
       <View style={styles.controlsRow}>
@@ -508,47 +480,33 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   filtersContainer: {
-    maxHeight: 120,
-    marginBottom: 8,
-  },
-  filtersContent: {
     paddingHorizontal: 16,
-    gap: 12,
+    marginBottom: 12,
   },
-  filterGroup: {
+  filtersRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    gap: 12,
+    marginBottom: 12,
+  },
+  filterDropdown: {
+    flex: 1,
   },
   filterLabel: {
     color: colors.textSecondary,
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '600',
+    marginBottom: 6,
   },
-  filterPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
+  pickerContainer: {
     backgroundColor: colors.backgroundSecondary,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
-    minHeight: 36,
-    justifyContent: 'center',
-    alignItems: 'center',
+    overflow: 'hidden',
   },
-  filterPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  filterPillText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  filterPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '600',
+  picker: {
+    color: colors.text,
+    height: 44,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -618,7 +576,7 @@ const styles = StyleSheet.create({
   artistName: {
     color: colors.textSecondary,
     fontSize: 13,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   recordMeta: {
     flexDirection: 'row',
