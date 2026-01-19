@@ -382,9 +382,10 @@ export default function ImportScreen() {
       console.log('[ImportScreen] Upload response status:', response.status);
 
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[ImportScreen] Upload error:', errorText);
-        throw new Error(`Upload failed: ${response.status}`);
+        const errorData = await response.json().catch(() => ({ error: 'Upload failed' }));
+        const errorMessage = errorData.error || `Upload failed with status ${response.status}`;
+        console.error('[ImportScreen] Upload error:', errorMessage);
+        throw new Error(errorMessage);
       }
 
       const result = await response.json();
@@ -400,7 +401,11 @@ export default function ImportScreen() {
 
     } catch (error) {
       console.error('[ImportScreen] Upload failed:', error);
-      Alert.alert('Error', 'Failed to upload CSV. Please try again.');
+      const errorMessage = error instanceof Error ? error.message : 'Failed to upload CSV';
+      Alert.alert(
+        'Upload Error',
+        errorMessage + '\n\nPlease check that your CSV has the required columns: artist, album, and location.'
+      );
       setIsUploading(false);
     }
   };

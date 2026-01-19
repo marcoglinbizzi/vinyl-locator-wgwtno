@@ -166,11 +166,17 @@ export default function ImportScreen() {
           pollImportStatus(data.jobId);
         }, 1500); // Poll every 1.5 seconds
       } else {
-        throw new Error(data.error || 'Upload failed');
+        const errorMessage = data.error || 'Upload failed';
+        console.error('ImportScreen: Upload failed:', errorMessage);
+        throw new Error(errorMessage);
       }
     } catch (error) {
       console.error('ImportScreen: Error uploading CSV:', error);
-      Alert.alert('Error', 'Failed to upload CSV file');
+      const errorMessage = error instanceof Error ? error.message : 'Failed to upload CSV file';
+      Alert.alert(
+        'Upload Error', 
+        errorMessage + '\n\nPlease check that your CSV has the required columns: artist, album, and location.'
+      );
       setUploading(false);
     }
   };
