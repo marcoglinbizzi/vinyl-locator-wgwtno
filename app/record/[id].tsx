@@ -68,6 +68,20 @@ export default function RecordDetailScreen() {
     });
   };
 
+  const handleOpenAppleMusic = () => {
+    if (!record?.itunesAlbumUrl) {
+      Alert.alert('No Apple Music Link', 'This record does not have an Apple Music URL');
+      return;
+    }
+
+    console.log('RecordDetailScreen: Opening Apple Music URL:', record.itunesAlbumUrl);
+    
+    Linking.openURL(record.itunesAlbumUrl).catch(err => {
+      console.error('RecordDetailScreen: Error opening Apple Music URL:', err);
+      Alert.alert('Error', 'Failed to open Apple Music link');
+    });
+  };
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -195,19 +209,36 @@ export default function RecordDetailScreen() {
           ) : null}
         </View>
 
-        {/* Discogs Button */}
-        {record.discogsId ? (
-          <TouchableOpacity style={styles.discogsButton} onPress={handleOpenDiscogs}>
-            <IconSymbol
-              ios_icon_name="link"
-              android_material_icon_name="open-in-new"
-              size={20}
-              color="#FFFFFF"
-              style={styles.buttonIcon}
-            />
-            <Text style={styles.discogsButtonText}>View on Discogs</Text>
-          </TouchableOpacity>
-        ) : null}
+        {/* Action Buttons */}
+        <View style={styles.buttonsContainer}>
+          {/* Apple Music Button */}
+          {record.itunesAlbumUrl ? (
+            <TouchableOpacity style={styles.appleMusicButton} onPress={handleOpenAppleMusic}>
+              <IconSymbol
+                ios_icon_name="music.note"
+                android_material_icon_name="music-note"
+                size={20}
+                color="#FFFFFF"
+                style={styles.buttonIcon}
+              />
+              <Text style={styles.buttonText}>Listen on Apple Music</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {/* Discogs Button */}
+          {record.discogsId ? (
+            <TouchableOpacity style={styles.discogsButton} onPress={handleOpenDiscogs}>
+              <IconSymbol
+                ios_icon_name="link"
+                android_material_icon_name="open-in-new"
+                size={20}
+                color="#FFFFFF"
+                style={styles.buttonIcon}
+              />
+              <Text style={styles.buttonText}>View on Discogs</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
 
         {/* Metadata */}
         <View style={styles.metadataSection}>
@@ -322,20 +353,31 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
+  buttonsContainer: {
+    paddingHorizontal: 20,
+    marginTop: 20,
+    gap: 12,
+  },
+  appleMusicButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FA243C',
+    paddingVertical: 16,
+    borderRadius: 12,
+  },
   discogsButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
-    marginHorizontal: 20,
-    marginTop: 20,
     paddingVertical: 16,
     borderRadius: 12,
   },
   buttonIcon: {
     marginRight: 8,
   },
-  discogsButtonText: {
+  buttonText: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',

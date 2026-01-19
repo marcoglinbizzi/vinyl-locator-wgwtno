@@ -9,6 +9,7 @@ export interface VinylRecord {
   type?: string;
   discogsId?: string;
   coverUrl?: string;
+  itunesAlbumUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
