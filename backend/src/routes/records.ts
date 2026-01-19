@@ -116,6 +116,89 @@ function calculateEstimatedTime(startTime: number, processedRows: number, totalR
   return Math.ceil(estimatedRemainingMs / 1000);
 }
 
+/**
+ * Detect CSV delimiter by analyzing the first line
+ */
+function detectDelimiter(firstLine: string): string {
+  const delimiters = [',', ';', '\t', '|'];
+  let maxCount = 0;
+  let detectedDelimiter = ',';
+
+  for (const delimiter of delimiters) {
+    const count = firstLine.split(delimiter).length;
+    if (count > maxCount && count >= 3) {
+      maxCount = count;
+      detectedDelimiter = delimiter;
+    }
+  }
+
+  return detectedDelimiter;
+}
+
+/**
+ * Read file content and convert to string
+ */
+async function readFileContent(fileStream: NodeJS.ReadableStream): Promise<string> {
+  const chunks: Buffer[] = [];
+
+  return new Promise((resolve, reject) => {
+    fileStream.on('data', (chunk: Buffer) => {
+      chunks.push(chunk);
+    });
+
+    fileStream.on('end', () => {
+      let content = Buffer.concat(chunks).toString('utf-8');
+
+      // Remove BOM if present
+      if (content.charCodeAt(0) === 0xfeff) {
+        content = content.slice(1);
+      }
+
+      resolve(content);
+    });
+
+    fileStream.on('error', reject);
+  });
+}
+
+/**
+ * Normalize column headers
+ */
+function normalizeHeader(header: string): string {
+  return header.trim().toLowerCase().replace(/\s+/g, '');
+}
+
+/**
+ * Map CSV columns to expected field names
+ */
+function mapCsvColumns(headers: string[]): Record<string, number> {
+  const normalizedHeaders = headers.map(normalizeHeader);
+  const columnMap: Record<string, number> = {};
+
+  // Define possible column name variations
+  const artistColumns = ['artist', 'artistname', 'performer'];
+  const albumColumns = ['album', 'albumname', 'title'];
+  const locationColumns = ['location', 'where', 'shelf', 'storage'];
+  const typeColumns = ['type', 'format', 'recordtype'];
+  const genreColumns = ['genre', 'style', 'category'];
+  const yearColumns = ['year', 'released', 'releasedate', 'releasedate'];
+  const discogsColumns = ['discogsid', 'discogs', 'discogsreleaseid'];
+
+  for (let i = 0; i < normalizedHeaders.length; i++) {
+    const header = normalizedHeaders[i];
+
+    if (artistColumns.includes(header)) columnMap.artist = i;
+    else if (albumColumns.includes(header)) columnMap.album = i;
+    else if (locationColumns.includes(header)) columnMap.location = i;
+    else if (typeColumns.includes(header)) columnMap.type = i;
+    else if (genreColumns.includes(header)) columnMap.genre = i;
+    else if (yearColumns.includes(header)) columnMap.year = i;
+    else if (discogsColumns.includes(header)) columnMap.discogsId = i;
+  }
+
+  return columnMap;
+}
+
 async function searchDiscogs(artist: string, album: string): Promise<DiscogsSearchResult[]> {
   try {
     const query = `${artist} ${album}`.trim();
@@ -876,14 +959,8 @@ export function register(app: App, fastify: FastifyInstance) {
         return { error: 'No file provided' };
       }
 
-      const { parse } = await import('csv-parse');
-      const parser = parse({
-        columns: true,
-        skip_empty_lines: true,
-        trim: true,
-      });
-
-      const csvRecords: Array<{
+      let job: ImportJob | null = null;
+      let csvRecords: Array<{
         artist?: string;
         album?: string;
         year?: string;
@@ -893,33 +970,87 @@ export function register(app: App, fastify: FastifyInstance) {
         discogsId?: string;
       }> = [];
 
-      parser.on('readable', function () {
-        let record;
-        while ((record = parser.read()) !== null) {
-          csvRecords.push(record);
+      try {
+        // Read file content
+        const fileContent = await readFileContent(data.file);
+
+        if (!fileContent.trim()) {
+          app.logger.warn('CSV file is empty');
+          reply.status(400);
+          return { error: 'CSV file is empty' };
         }
-      });
 
-      parser.on('error', (err) => {
-        app.logger.error({ err }, 'CSV parsing error');
-      });
+        // Split by newlines and clean up
+        const lines = fileContent.split('\n').map((line) => line.trim()).filter((line) => line.length > 0);
 
-      data.file.pipe(parser);
+        if (lines.length < 2) {
+          app.logger.warn('CSV file has no data rows');
+          reply.status(400);
+          return { error: 'CSV file must contain headers and at least one data row' };
+        }
 
-      await new Promise((resolve, reject) => {
-        parser.on('end', resolve);
-        parser.on('error', reject);
-      });
+        // Detect delimiter from first line
+        const delimiter = detectDelimiter(lines[0]);
+        app.logger.info({ delimiter }, 'Detected CSV delimiter');
 
-      // Create the import job
-      const job = createJob(csvRecords.length);
-      app.logger.info({ jobId: job.jobId, totalRows: csvRecords.length }, 'Import job created');
+        // Parse CSV manually with detected delimiter
+        const headers = lines[0].split(delimiter).map((h) => h.trim());
+        const columnMap = mapCsvColumns(headers);
 
-      // Return immediately with jobId
-      reply.status(202);
+        // Validate required columns exist
+        if (!columnMap.artist || !columnMap.album || !columnMap.location) {
+          app.logger.warn({ columnMap, headers }, 'CSV missing required columns');
+          reply.status(400);
+          return { error: 'CSV must have columns: Artist, Album, and Location. Optional columns: Type, Genre, Year, DiscogsId' };
+        }
+
+        // Parse data rows
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i];
+          const columns = line.split(delimiter).map((col) => col.trim());
+
+          const record: any = {};
+
+          // Map columns to fields
+          if (columnMap.artist !== undefined) record.artist = columns[columnMap.artist] || '';
+          if (columnMap.album !== undefined) record.album = columns[columnMap.album] || '';
+          if (columnMap.location !== undefined) record.location = columns[columnMap.location] || '';
+          if (columnMap.type !== undefined) record.type = columns[columnMap.type] || '';
+          if (columnMap.genre !== undefined) record.genre = columns[columnMap.genre] || '';
+          if (columnMap.year !== undefined) record.year = columns[columnMap.year] || '';
+          if (columnMap.discogsId !== undefined) record.discogsId = columns[columnMap.discogsId] || '';
+
+          // Only add record if it has at least the required fields
+          if (record.artist || record.album || record.location) {
+            csvRecords.push(record);
+          }
+        }
+
+        if (csvRecords.length === 0) {
+          app.logger.warn('CSV file has no valid data rows');
+          reply.status(400);
+          return { error: 'CSV file contains no valid data rows' };
+        }
+
+        // Create the import job
+        job = createJob(csvRecords.length);
+        app.logger.info({ jobId: job.jobId, totalRows: csvRecords.length }, 'Import job created');
+
+        // Return immediately with jobId
+        reply.status(202);
+      } catch (parseError) {
+        app.logger.error({ err: parseError }, 'CSV parsing error');
+        reply.status(400);
+        return { error: 'Failed to parse CSV file. Please ensure it\'s a valid CSV with columns: Artist, Album, Location, Type' };
+      }
 
       // Process asynchronously in the background
       (async () => {
+        if (!job) {
+          app.logger.error('Job not created, skipping async processing');
+          return;
+        }
+
         try {
           const startTime = Date.now();
           let imported = 0;
@@ -1030,6 +1161,11 @@ export function register(app: App, fastify: FastifyInstance) {
           completeJob(job, false);
         }
       })();
+
+      if (!job) {
+        reply.status(500);
+        return { error: 'Failed to create import job' };
+      }
 
       return {
         jobId: job.jobId,
