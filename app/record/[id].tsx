@@ -133,14 +133,14 @@ export default function RecordDetailScreen() {
           <Text style={styles.albumTitle}>{record.album}</Text>
           <Text style={styles.artistName}>{record.artist}</Text>
           
-          {record.year && (
+          {record.year ? (
             <Text style={styles.yearText}>{record.year}</Text>
-          )}
+          ) : null}
         </View>
 
         {/* Details Grid */}
         <View style={styles.detailsGrid}>
-          {record.genre && (
+          {record.genre ? (
             <View style={styles.detailCard}>
               <IconSymbol
                 ios_icon_name="music.note"
@@ -152,7 +152,7 @@ export default function RecordDetailScreen() {
               <Text style={styles.detailLabel}>Genre</Text>
               <Text style={styles.detailValue}>{record.genre}</Text>
             </View>
-          )}
+          ) : null}
 
           <View style={styles.detailCard}>
             <IconSymbol
@@ -166,7 +166,7 @@ export default function RecordDetailScreen() {
             <Text style={styles.detailValue}>{record.location}</Text>
           </View>
 
-          {record.type && (
+          {record.type ? (
             <View style={styles.detailCard}>
               <IconSymbol
                 ios_icon_name="opticaldisc"
@@ -178,9 +178,9 @@ export default function RecordDetailScreen() {
               <Text style={styles.detailLabel}>Type</Text>
               <Text style={styles.detailValue}>{record.type}</Text>
             </View>
-          )}
+          ) : null}
 
-          {record.discogsId && (
+          {record.discogsId ? (
             <View style={styles.detailCard}>
               <IconSymbol
                 ios_icon_name="number"
@@ -192,11 +192,11 @@ export default function RecordDetailScreen() {
               <Text style={styles.detailLabel}>Discogs ID</Text>
               <Text style={styles.detailValue}>{record.discogsId}</Text>
             </View>
-          )}
+          ) : null}
         </View>
 
         {/* Discogs Button */}
-        {record.discogsId && (
+        {record.discogsId ? (
           <TouchableOpacity style={styles.discogsButton} onPress={handleOpenDiscogs}>
             <IconSymbol
               ios_icon_name="link"
@@ -207,7 +207,7 @@ export default function RecordDetailScreen() {
             />
             <Text style={styles.discogsButtonText}>View on Discogs</Text>
           </TouchableOpacity>
-        )}
+        ) : null}
 
         {/* Metadata */}
         <View style={styles.metadataSection}>
@@ -220,7 +220,7 @@ export default function RecordDetailScreen() {
             })}
           </Text>
           
-          {record.updatedAt !== record.createdAt && (
+          {record.updatedAt !== record.createdAt ? (
             <>
               <Text style={styles.metadataLabel}>Last Updated</Text>
               <Text style={styles.metadataValue}>
@@ -231,7 +231,7 @@ export default function RecordDetailScreen() {
                 })}
               </Text>
             </>
-          )}
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -297,7 +297,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     padding: 12,
-    gap: 12,
   },
   detailCard: {
     width: '47%',
@@ -305,6 +304,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
+    margin: '1.5%',
   },
   detailIcon: {
     marginBottom: 8,
@@ -331,10 +331,9 @@ const styles = StyleSheet.create({
     marginTop: 20,
     paddingVertical: 16,
     borderRadius: 12,
-    gap: 8,
   },
   buttonIcon: {
-    marginRight: 4,
+    marginRight: 8,
   },
   discogsButtonText: {
     color: '#FFFFFF',
