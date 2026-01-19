@@ -146,6 +146,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  clearButton: {
+    backgroundColor: '#FF3B30',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 16,
+  },
+  clearButtonDisabled: {
+    opacity: 0.5,
+  },
+  clearButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   progressSection: {
     backgroundColor: colors.cardBackground,
     borderRadius: 16,
@@ -274,6 +293,7 @@ export default function ImportScreen() {
   const [isUploading, setIsUploading] = useState(false);
   const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
   const [isPolling, setIsPolling] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   console.log('[ImportScreen] Rendered');
@@ -410,6 +430,64 @@ export default function ImportScreen() {
     }
   };
 
+  const clearAllData = async () => {
+    console.log('[ImportScreen] User tapped Clear All Data button');
+    
+    Alert.alert(
+      'Clear All Data',
+      'Are you sure you want to delete all records from your collection? This action cannot be undone.',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => console.log('[ImportScreen] Clear all data cancelled'),
+        },
+        {
+          text: 'Delete All',
+          style: 'destructive',
+          onPress: async () => {
+            console.log('[ImportScreen] User confirmed delete all data');
+            setIsDeleting(true);
+            
+            try {
+              console.log('[ImportScreen] Calling DELETE /records/all');
+              const response = await fetch(`${BACKEND_URL}/records/all`, {
+                method: 'DELETE',
+              });
+
+              if (!response.ok) {
+                throw new Error('Failed to delete records');
+              }
+
+              const result = await response.json();
+              console.log('[ImportScreen] Delete result:', result);
+              
+              Alert.alert(
+                'Success',
+                `Successfully deleted ${result.deletedCount} record${result.deletedCount !== 1 ? 's' : ''} from your collection.`,
+                [
+                  {
+                    text: 'OK',
+                    onPress: () => {
+                      // Reset state
+                      setSelectedFile(null);
+                      setImportStatus(null);
+                    },
+                  },
+                ]
+              );
+            } catch (error) {
+              console.error('[ImportScreen] Error deleting all records:', error);
+              Alert.alert('Error', 'Failed to delete records. Please try again.');
+            } finally {
+              setIsDeleting(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const formatTime = (seconds: number): string => {
     if (seconds < 60) {
       return `${Math.round(seconds)}s`;
@@ -486,6 +564,27 @@ export default function ImportScreen() {
               )}
             </TouchableOpacity>
           )}
+
+          {/* Clear All Data Button */}
+          <TouchableOpacity
+            style={[styles.clearButton, (isDeleting || isUploading || isPolling) && styles.clearButtonDisabled]}
+            onPress={clearAllData}
+            disabled={isDeleting || isUploading || isPolling}
+          >
+            {isDeleting ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <React.Fragment>
+                <IconSymbol
+                  ios_icon_name="trash.fill"
+                  android_material_icon_name="delete"
+                  size={20}
+                  color="#FFFFFF"
+                />
+                <Text style={styles.clearButtonText}>Clear All Data</Text>
+              </React.Fragment>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* Progress Section */}
