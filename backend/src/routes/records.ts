@@ -1206,4 +1206,52 @@ export function register(app: App, fastify: FastifyInstance) {
       };
     }
   );
+
+  // DELETE /api/records/all - Delete all records
+  fastify.delete(
+    '/records/all',
+    {
+      schema: {
+        description: 'Delete all records from the database',
+        tags: ['records'],
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              deletedCount: { type: 'integer' },
+              message: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      app.logger.info('Deleting all records');
+
+      try {
+        // Get count before deletion
+        const allRecords = await app.db.select().from(schema.records);
+        const deletedCount = allRecords.length;
+
+        // Delete all records
+        await app.db.delete(schema.records);
+
+        app.logger.info(
+          { deletedCount },
+          'All records deleted successfully'
+        );
+
+        return {
+          success: true,
+          deletedCount,
+          message: `Successfully deleted ${deletedCount} record(s)`,
+        };
+      } catch (error) {
+        app.logger.error({ err: error }, 'Failed to delete all records');
+        reply.status(500);
+        return { error: 'Failed to delete all records' };
+      }
+    }
+  );
 }
