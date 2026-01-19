@@ -2,7 +2,7 @@
 import { colors } from '@/styles/commonStyles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { IconSymbol } from '@/components/IconSymbol';
 import * as DocumentPicker from 'expo-document-picker';
 import {
@@ -24,11 +24,19 @@ interface DuplicateInfo {
   message: string;
 }
 
-interface ImportResultData {
-  success: boolean;
-  imported: number;
+interface ImportStatus {
+  jobId: string;
+  status: 'processing' | 'completed' | 'failed';
+  progress: number;
+  processedRows: number;
+  totalRows: number;
+  estimatedTimeRemaining: number;
+  currentRow: number;
+  startedAt: string;
+  completedAt?: string;
   errors: Array<{ row: number; error: string }>;
   duplicates?: DuplicateInfo[];
+  imported?: number;
 }
 
 const styles = StyleSheet.create({
@@ -138,6 +146,60 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  progressSection: {
+    backgroundColor: colors.cardBackground,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+  },
+  progressTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 16,
+  },
+  progressBarContainer: {
+    height: 8,
+    backgroundColor: colors.background,
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: 4,
+  },
+  progressStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  progressStat: {
+    flex: 1,
+  },
+  progressStatLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 4,
+  },
+  progressStatValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  progressPercentage: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: colors.primary,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  progressMessage: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
   resultSection: {
     backgroundColor: colors.cardBackground,
     borderRadius: 16,
@@ -210,9 +272,20 @@ const styles = StyleSheet.create({
 export default function ImportScreen() {
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [importResult, setImportResult] = useState<ImportResultData | null>(null);
+  const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
+  const [isPolling, setIsPolling] = useState(false);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   console.log('[ImportScreen] Rendered');
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
+    };
+  }, []);
 
   const pickDocument = async () => {
     console.log('[ImportScreen] User tapped Select CSV File button');
@@ -226,12 +299,56 @@ export default function ImportScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         setSelectedFile(result.assets[0]);
-        setImportResult(null);
+        setImportStatus(null);
         console.log('[ImportScreen] File selected:', result.assets[0].name);
       }
     } catch (error) {
       console.error('[ImportScreen] Error picking document:', error);
       Alert.alert('Error', 'Failed to select file. Please try again.');
+    }
+  };
+
+  const pollImportStatus = async (jobId: string) => {
+    try {
+      console.log('[ImportScreen] Polling import status for job:', jobId);
+      const response = await fetch(`${BACKEND_URL}/records/import-status/${jobId}`);
+      
+      if (!response.ok) {
+        console.error('[ImportScreen] Failed to fetch import status:', response.status);
+        return;
+      }
+
+      const status: ImportStatus = await response.json();
+      console.log('[ImportScreen] Import status update:', status);
+      setImportStatus(status);
+
+      // Stop polling if completed or failed
+      if (status.status === 'completed' || status.status === 'failed') {
+        console.log('[ImportScreen] Import finished with status:', status.status);
+        setIsPolling(false);
+        setIsUploading(false);
+        
+        if (pollingIntervalRef.current) {
+          clearInterval(pollingIntervalRef.current);
+          pollingIntervalRef.current = null;
+        }
+
+        // Show completion alert
+        if (status.status === 'completed') {
+          let message = `Successfully imported ${status.imported || status.processedRows} records.`;
+          if (status.errors && status.errors.length > 0) {
+            message += ` ${status.errors.length} errors occurred.`;
+          }
+          if (status.duplicates && status.duplicates.length > 0) {
+            message += ` ${status.duplicates.length} duplicates detected.`;
+          }
+          Alert.alert('Import Complete', message);
+        } else {
+          Alert.alert('Import Failed', 'The import process encountered an error.');
+        }
+      }
+    } catch (error) {
+      console.error('[ImportScreen] Error polling import status:', error);
     }
   };
 
@@ -243,7 +360,7 @@ export default function ImportScreen() {
 
     console.log('[ImportScreen] User tapped Import Records button');
     setIsUploading(true);
-    setImportResult(null);
+    setImportStatus(null);
 
     try {
       const formData = new FormData();
@@ -271,29 +388,30 @@ export default function ImportScreen() {
       }
 
       const result = await response.json();
-      console.log('[ImportScreen] Import result:', result);
+      console.log('[ImportScreen] Import started with jobId:', result.jobId);
       
-      setImportResult(result);
+      // Start polling for status updates
+      setIsPolling(true);
+      pollImportStatus(result.jobId);
       
-      let alertMessage = `Successfully imported ${result.imported} record${result.imported !== 1 ? 's' : ''}.`;
-      if (result.errors && result.errors.length > 0) {
-        alertMessage += ` ${result.errors.length} row${result.errors.length !== 1 ? 's' : ''} had errors.`;
-      }
-      if (result.duplicates && result.duplicates.length > 0) {
-        alertMessage += ` ${result.duplicates.length} duplicate${result.duplicates.length !== 1 ? 's' : ''} detected.`;
-      }
-      
-      if (result.success && result.imported > 0) {
-        Alert.alert('Success!', alertMessage, [{ text: 'OK' }]);
-      } else if (result.errors && result.errors.length > 0) {
-        Alert.alert('Import Failed', 'No records were imported. Please check the error details below.', [{ text: 'OK' }]);
-      }
+      pollingIntervalRef.current = setInterval(() => {
+        pollImportStatus(result.jobId);
+      }, 1500); // Poll every 1.5 seconds
+
     } catch (error) {
       console.error('[ImportScreen] Upload failed:', error);
       Alert.alert('Error', 'Failed to upload CSV. Please try again.');
-    } finally {
       setIsUploading(false);
     }
+  };
+
+  const formatTime = (seconds: number): string => {
+    if (seconds < 60) {
+      return `${Math.round(seconds)}s`;
+    }
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = Math.round(seconds % 60);
+    return `${minutes}m ${remainingSeconds}s`;
   };
 
   return (
@@ -350,13 +468,13 @@ export default function ImportScreen() {
             </View>
           )}
 
-          {selectedFile && (
+          {selectedFile && !isPolling && (
             <TouchableOpacity
               style={[styles.importButton, isUploading && styles.importButtonDisabled]}
               onPress={uploadCSV}
               disabled={isUploading}
             >
-              {isUploading ? (
+              {isUploading && !isPolling ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.importButtonText}>Import Records</Text>
@@ -365,26 +483,74 @@ export default function ImportScreen() {
           )}
         </View>
 
-        {importResult && (
+        {/* Progress Section */}
+        {isPolling && importStatus && importStatus.status === 'processing' && (
+          <View style={styles.progressSection}>
+            <Text style={styles.progressTitle}>Importing Records...</Text>
+            
+            <Text style={styles.progressPercentage}>
+              {Math.round(importStatus.progress)}%
+            </Text>
+
+            <View style={styles.progressBarContainer}>
+              <View 
+                style={[
+                  styles.progressBarFill, 
+                  { width: `${importStatus.progress}%` }
+                ]} 
+              />
+            </View>
+
+            <View style={styles.progressStats}>
+              <View style={styles.progressStat}>
+                <Text style={styles.progressStatLabel}>Processed</Text>
+                <Text style={styles.progressStatValue}>
+                  {importStatus.processedRows} / {importStatus.totalRows}
+                </Text>
+              </View>
+
+              <View style={styles.progressStat}>
+                <Text style={styles.progressStatLabel}>Current Row</Text>
+                <Text style={styles.progressStatValue}>
+                  {importStatus.currentRow}
+                </Text>
+              </View>
+
+              <View style={styles.progressStat}>
+                <Text style={styles.progressStatLabel}>Time Remaining</Text>
+                <Text style={styles.progressStatValue}>
+                  {formatTime(importStatus.estimatedTimeRemaining)}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.progressMessage}>
+              Please wait while we import your records...
+            </Text>
+          </View>
+        )}
+
+        {/* Results Section */}
+        {importStatus && importStatus.status === 'completed' && (
           <View style={styles.resultSection}>
             <Text style={styles.resultTitle}>Import Results</Text>
             
-            {importResult.imported > 0 && (
+            {importStatus.imported !== undefined && importStatus.imported > 0 && (
               <Text style={styles.successText}>
-                ✓ Successfully imported {importResult.imported} record{importResult.imported !== 1 ? 's' : ''}
+                ✓ Successfully imported {importStatus.imported} record{importStatus.imported !== 1 ? 's' : ''}
               </Text>
             )}
 
-            {importResult.duplicates && importResult.duplicates.length > 0 && (
+            {importStatus.duplicates && importStatus.duplicates.length > 0 && (
               <View style={styles.duplicatesSection}>
                 <Text style={styles.duplicatesTitle}>
-                  ⚠️ Duplicates Detected: {importResult.duplicates.length}
+                  ⚠️ Duplicates Detected: {importStatus.duplicates.length}
                 </Text>
                 <Text style={styles.duplicatesSubtitle}>
                   These records were imported but match existing entries:
                 </Text>
                 <ScrollView style={styles.duplicatesList} nestedScrollEnabled>
-                  {importResult.duplicates.map((dup, index) => (
+                  {importStatus.duplicates.map((dup, index) => (
                     <View key={index} style={styles.duplicateItem}>
                       <Text style={styles.duplicateText}>
                         Row {dup.row}: {dup.artist} - {dup.album}
@@ -396,18 +562,27 @@ export default function ImportScreen() {
               </View>
             )}
 
-            {importResult.errors && importResult.errors.length > 0 && (
+            {importStatus.errors && importStatus.errors.length > 0 && (
               <View style={{ marginTop: 12 }}>
                 <Text style={[styles.instructionText, { marginBottom: 8 }]}>
-                  Errors ({importResult.errors.length}):
+                  Errors ({importStatus.errors.length}):
                 </Text>
-                {importResult.errors.map((error, index) => (
+                {importStatus.errors.map((error, index) => (
                   <Text key={index} style={styles.errorText}>
                     Row {error.row}: {error.error}
                   </Text>
                 ))}
               </View>
             )}
+          </View>
+        )}
+
+        {importStatus && importStatus.status === 'failed' && (
+          <View style={styles.resultSection}>
+            <Text style={styles.resultTitle}>Import Failed</Text>
+            <Text style={styles.errorText}>
+              The import process encountered an error. Please check your CSV file and try again.
+            </Text>
           </View>
         )}
 
