@@ -21,6 +21,101 @@ interface DiscogsRelease {
   genres: string[];
 }
 
+interface ImportJob {
+  jobId: string;
+  status: 'processing' | 'completed' | 'failed';
+  progress: number;
+  processedRows: number;
+  totalRows: number;
+  estimatedTimeRemaining: number;
+  currentRow: number;
+  startedAt: Date;
+  completedAt: Date | null;
+  errors: Array<{ row: number; error: string }>;
+  duplicates: Array<{ row: number; artist: string; album: string; existingRecordId: string; message: string }>;
+  imported: number;
+  lastUpdateTime: number;
+}
+
+// In-memory job store
+const importJobs = new Map<string, ImportJob>();
+
+/**
+ * Generate a unique job ID
+ */
+function generateJobId(): string {
+  return `job_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/**
+ * Create a new import job
+ */
+function createJob(totalRows: number): ImportJob {
+  const jobId = generateJobId();
+  const job: ImportJob = {
+    jobId,
+    status: 'processing',
+    progress: 0,
+    processedRows: 0,
+    totalRows,
+    estimatedTimeRemaining: 0,
+    currentRow: 0,
+    startedAt: new Date(),
+    completedAt: null,
+    errors: [],
+    duplicates: [],
+    imported: 0,
+    lastUpdateTime: Date.now(),
+  };
+  importJobs.set(jobId, job);
+  return job;
+}
+
+/**
+ * Update job progress
+ */
+function updateJobProgress(
+  job: ImportJob,
+  processedRows: number,
+  imported: number,
+  estimatedTimeRemaining: number
+): void {
+  job.processedRows = processedRows;
+  job.imported = imported;
+  job.progress = Math.round((processedRows / job.totalRows) * 100);
+  job.estimatedTimeRemaining = estimatedTimeRemaining;
+  job.currentRow = processedRows;
+  job.lastUpdateTime = Date.now();
+}
+
+/**
+ * Complete an import job
+ */
+function completeJob(job: ImportJob, success: boolean): void {
+  job.status = success ? 'completed' : 'failed';
+  job.completedAt = new Date();
+  job.progress = 100;
+  job.lastUpdateTime = Date.now();
+  // Keep job in memory for 1 hour for status tracking
+  setTimeout(() => {
+    importJobs.delete(job.jobId);
+  }, 3600000);
+}
+
+/**
+ * Calculate estimated time remaining in seconds
+ */
+function calculateEstimatedTime(startTime: number, processedRows: number, totalRows: number): number {
+  if (processedRows === 0) return 0;
+
+  const elapsedMs = Date.now() - startTime;
+  const avgTimePerRow = elapsedMs / processedRows;
+  const remainingRows = totalRows - processedRows;
+  const estimatedRemainingMs = avgTimePerRow * remainingRows;
+
+  return Math.ceil(estimatedRemainingMs / 1000);
+}
+
 async function searchDiscogs(artist: string, album: string): Promise<DiscogsSearchResult[]> {
   try {
     const query = `${artist} ${album}`.trim();
@@ -653,20 +748,34 @@ export function register(app: App, fastify: FastifyInstance) {
     }
   );
 
-  // POST /api/records/import-csv - Import records from CSV file
-  fastify.post(
-    '/records/import-csv',
+  // GET /api/records/import-status/:jobId - Get import job status
+  fastify.get(
+    '/records/import-status/:jobId',
     {
       schema: {
-        description: 'Import records from a CSV file',
+        description: 'Get import job status and progress',
         tags: ['records'],
-        consumes: ['multipart/form-data'],
+        params: {
+          type: 'object',
+          required: ['jobId'],
+          properties: {
+            jobId: { type: 'string' },
+          },
+        },
         response: {
           200: {
             type: 'object',
             properties: {
-              success: { type: 'boolean' },
+              jobId: { type: 'string' },
+              status: { type: 'string', enum: ['processing', 'completed', 'failed'] },
+              progress: { type: 'integer' },
+              processedRows: { type: 'integer' },
+              totalRows: { type: 'integer' },
+              estimatedTimeRemaining: { type: 'integer' },
+              currentRow: { type: 'integer' },
               imported: { type: 'integer' },
+              startedAt: { type: 'string' },
+              completedAt: { type: 'string' },
               errors: {
                 type: 'array',
                 items: {
@@ -692,11 +801,72 @@ export function register(app: App, fastify: FastifyInstance) {
               },
             },
           },
+          404: {
+            type: 'object',
+            properties: {
+              error: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (
+      request: FastifyRequest<{
+        Params: { jobId: string };
+      }>,
+      reply: FastifyReply
+    ) => {
+      const { jobId } = request.params;
+
+      app.logger.info({ jobId }, 'Fetching import job status');
+
+      const job = importJobs.get(jobId);
+
+      if (!job) {
+        app.logger.warn({ jobId }, 'Import job not found');
+        reply.status(404);
+        return { error: 'Import job not found' };
+      }
+
+      return {
+        jobId: job.jobId,
+        status: job.status,
+        progress: job.progress,
+        processedRows: job.processedRows,
+        totalRows: job.totalRows,
+        estimatedTimeRemaining: job.estimatedTimeRemaining,
+        currentRow: job.currentRow,
+        imported: job.imported,
+        startedAt: job.startedAt.toISOString(),
+        completedAt: job.completedAt?.toISOString() || null,
+        errors: job.errors,
+        duplicates: job.duplicates,
+      };
+    }
+  );
+
+  // POST /api/records/import-csv - Import records from CSV file
+  fastify.post(
+    '/records/import-csv',
+    {
+      schema: {
+        description: 'Import records from a CSV file (async)',
+        tags: ['records'],
+        consumes: ['multipart/form-data'],
+        response: {
+          202: {
+            type: 'object',
+            properties: {
+              jobId: { type: 'string' },
+              totalRows: { type: 'integer' },
+              message: { type: 'string' },
+            },
+          },
         },
       },
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
-      app.logger.info('Starting CSV import');
+      app.logger.info('Starting CSV import request');
 
       const data = await request.file();
 
@@ -722,8 +892,6 @@ export function register(app: App, fastify: FastifyInstance) {
         type?: string;
         discogsId?: string;
       }> = [];
-      const errors: Array<{ row: number; error: string }> = [];
-      const duplicates: Array<{ row: number; artist: string; album: string; existingRecordId: string; message: string }> = [];
 
       parser.on('readable', function () {
         let record;
@@ -734,7 +902,6 @@ export function register(app: App, fastify: FastifyInstance) {
 
       parser.on('error', (err) => {
         app.logger.error({ err }, 'CSV parsing error');
-        errors.push({ row: 0, error: `CSV parsing error: ${err.message}` });
       });
 
       data.file.pipe(parser);
@@ -744,110 +911,130 @@ export function register(app: App, fastify: FastifyInstance) {
         parser.on('error', reject);
       });
 
-      let imported = 0;
+      // Create the import job
+      const job = createJob(csvRecords.length);
+      app.logger.info({ jobId: job.jobId, totalRows: csvRecords.length }, 'Import job created');
 
-      for (let i = 0; i < csvRecords.length; i++) {
-        const row = csvRecords[i];
-        const rowNumber = i + 2; // +2 because CSV includes header row and 0-indexed
+      // Return immediately with jobId
+      reply.status(202);
 
+      // Process asynchronously in the background
+      (async () => {
         try {
-          // Validate required fields
-          if (!row.artist || !row.artist.trim()) {
-            errors.push({ row: rowNumber, error: 'Missing required field: artist' });
-            continue;
-          }
+          const startTime = Date.now();
+          let imported = 0;
 
-          if (!row.album || !row.album.trim()) {
-            errors.push({ row: rowNumber, error: 'Missing required field: album' });
-            continue;
-          }
+          for (let i = 0; i < csvRecords.length; i++) {
+            const row = csvRecords[i];
+            const rowNumber = i + 2; // +2 because CSV includes header row and 0-indexed
 
-          if (!row.location || !row.location.trim()) {
-            errors.push({ row: rowNumber, error: 'Missing required field: location' });
-            continue;
-          }
+            try {
+              // Validate required fields
+              if (!row.artist || !row.artist.trim()) {
+                job.errors.push({ row: rowNumber, error: 'Missing required field: artist' });
+                continue;
+              }
 
-          // Apply proper case normalization to text fields
-          const normalizedArtist = toProperCase(row.artist.trim());
-          const normalizedAlbum = toProperCase(row.album.trim());
-          const normalizedGenre = row.genre && row.genre.trim() ? toProperCase(row.genre.trim()) : null;
-          const normalizedLocation = toProperCase(row.location.trim());
-          const normalizedType = row.type && row.type.trim() ? toProperCase(row.type.trim()) : null;
+              if (!row.album || !row.album.trim()) {
+                job.errors.push({ row: rowNumber, error: 'Missing required field: album' });
+                continue;
+              }
 
-          // Validate year if provided
-          let year: number | null = null;
-          if (row.year && row.year.trim()) {
-            year = parseInt(row.year.trim(), 10);
-            if (isNaN(year)) {
-              errors.push({ row: rowNumber, error: 'Invalid year value (must be a number)' });
-              continue;
+              if (!row.location || !row.location.trim()) {
+                job.errors.push({ row: rowNumber, error: 'Missing required field: location' });
+                continue;
+              }
+
+              // Apply proper case normalization to text fields
+              const normalizedArtist = toProperCase(row.artist.trim());
+              const normalizedAlbum = toProperCase(row.album.trim());
+              const normalizedGenre = row.genre && row.genre.trim() ? toProperCase(row.genre.trim()) : null;
+              const normalizedLocation = toProperCase(row.location.trim());
+              const normalizedType = row.type && row.type.trim() ? toProperCase(row.type.trim()) : null;
+
+              // Validate year if provided
+              let year: number | null = null;
+              if (row.year && row.year.trim()) {
+                year = parseInt(row.year.trim(), 10);
+                if (isNaN(year)) {
+                  job.errors.push({ row: rowNumber, error: 'Invalid year value (must be a number)' });
+                  updateJobProgress(job, i + 1, imported, calculateEstimatedTime(startTime, i + 1, csvRecords.length));
+                  continue;
+                }
+              }
+
+              // Check for duplicates (case-insensitive)
+              const existingRecord = await findDuplicateRecord(app.db, normalizedArtist, normalizedAlbum);
+
+              if (existingRecord) {
+                job.duplicates.push({
+                  row: rowNumber,
+                  artist: normalizedArtist,
+                  album: normalizedAlbum,
+                  existingRecordId: existingRecord.id,
+                  message: `Record with artist "${normalizedArtist}" and album "${normalizedAlbum}" already exists`,
+                });
+                app.logger.info(
+                  { row: rowNumber, artist: normalizedArtist, album: normalizedAlbum, existingId: existingRecord.id },
+                  'Duplicate record detected but still importing'
+                );
+              }
+
+              // Fetch Discogs data if discogsId is provided
+              let coverUrl: string | null = null;
+              if (row.discogsId && row.discogsId.trim()) {
+                const discogsData = await fetchDiscogsRelease(row.discogsId.trim());
+                if (discogsData) {
+                  coverUrl = discogsData.coverUrl;
+                }
+              }
+
+              // Create record with normalized data
+              await app.db.insert(schema.records).values({
+                artist: normalizedArtist,
+                album: normalizedAlbum,
+                year,
+                genre: normalizedGenre,
+                location: normalizedLocation,
+                type: normalizedType,
+                discogsId: row.discogsId && row.discogsId.trim() ? row.discogsId.trim() : null,
+                coverUrl,
+              });
+
+              imported++;
+              app.logger.info(
+                { row: rowNumber, artist: normalizedArtist, album: normalizedAlbum },
+                'Record imported with case normalization'
+              );
+            } catch (error) {
+              app.logger.error(
+                { err: error, row: rowNumber },
+                'Error importing record'
+              );
+              const errorMessage =
+                error instanceof Error ? error.message : 'Unknown error';
+              job.errors.push({ row: rowNumber, error: errorMessage });
             }
+
+            // Update progress every row
+            updateJobProgress(job, i + 1, imported, calculateEstimatedTime(startTime, i + 1, csvRecords.length));
           }
 
-          // Check for duplicates (case-insensitive)
-          const existingRecord = await findDuplicateRecord(app.db, normalizedArtist, normalizedAlbum);
-
-          if (existingRecord) {
-            duplicates.push({
-              row: rowNumber,
-              artist: normalizedArtist,
-              album: normalizedAlbum,
-              existingRecordId: existingRecord.id,
-              message: `Record with artist "${normalizedArtist}" and album "${normalizedAlbum}" already exists`,
-            });
-            app.logger.info(
-              { row: rowNumber, artist: normalizedArtist, album: normalizedAlbum, existingId: existingRecord.id },
-              'Duplicate record detected but still importing'
-            );
-          }
-
-          // Fetch Discogs data if discogsId is provided
-          let coverUrl: string | null = null;
-          if (row.discogsId && row.discogsId.trim()) {
-            const discogsData = await fetchDiscogsRelease(row.discogsId.trim());
-            if (discogsData) {
-              coverUrl = discogsData.coverUrl;
-            }
-          }
-
-          // Create record with normalized data
-          await app.db.insert(schema.records).values({
-            artist: normalizedArtist,
-            album: normalizedAlbum,
-            year,
-            genre: normalizedGenre,
-            location: normalizedLocation,
-            type: normalizedType,
-            discogsId: row.discogsId && row.discogsId.trim() ? row.discogsId.trim() : null,
-            coverUrl,
-          });
-
-          imported++;
+          completeJob(job, true);
           app.logger.info(
-            { row: rowNumber, artist: normalizedArtist, album: normalizedAlbum },
-            'Record imported with case normalization'
+            { jobId: job.jobId, imported, errorCount: job.errors.length, duplicateCount: job.duplicates.length },
+            'CSV import completed'
           );
         } catch (error) {
-          app.logger.error(
-            { err: error, row: rowNumber },
-            'Error importing record'
-          );
-          const errorMessage =
-            error instanceof Error ? error.message : 'Unknown error';
-          errors.push({ row: rowNumber, error: errorMessage });
+          app.logger.error({ jobId: job.jobId, err: error }, 'CSV import failed');
+          completeJob(job, false);
         }
-      }
-
-      app.logger.info(
-        { imported, errorCount: errors.length, duplicateCount: duplicates.length },
-        'CSV import completed'
-      );
+      })();
 
       return {
-        success: true,
-        imported,
-        errors,
-        duplicates,
+        jobId: job.jobId,
+        totalRows: csvRecords.length,
+        message: 'Import started. Poll /api/records/import-status/:jobId for progress',
       };
     }
   );
