@@ -9,12 +9,15 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/styles/commonStyles';
 import { VinylRecord } from '@/types/Record';
 import { IconSymbol } from '@/components/IconSymbol';
+
+type ViewMode = 'grid' | 'list';
 
 export default function CollectionScreen() {
   console.log('CollectionScreen (iOS): Component rendered');
@@ -24,6 +27,8 @@ export default function CollectionScreen() {
   const [records, setRecords] = useState<VinylRecord[]>([]);
   const [filteredRecords, setFilteredRecords] = useState<VinylRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [scanning, setScanning] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
@@ -124,6 +129,57 @@ export default function CollectionScreen() {
     router.push('/add-record-modal');
   };
 
+  const handleRecordPress = (record: VinylRecord) => {
+    console.log('CollectionScreen (iOS): User tapped record:', record.id);
+    router.push(`/record/${record.id}`);
+  };
+
+  const handleScanCollection = async () => {
+    console.log('CollectionScreen (iOS): User initiated collection scan');
+    
+    Alert.alert(
+      'Scan Collection',
+      'This will search Discogs for all records that don\'t have album artwork. This may take a few minutes.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Scan',
+          onPress: async () => {
+            setScanning(true);
+            try {
+              const { apiCall } = await import('@/utils/api');
+              
+              // TODO: Backend Integration - POST /api/records/scan-collection
+              // This endpoint will scan all records and fetch Discogs data
+              const result = await apiCall<{ scanned: number; updated: number; skipped: number }>(
+                '/records/scan-collection',
+                { method: 'POST', body: JSON.stringify({}) }
+              );
+              
+              console.log('CollectionScreen (iOS): Scan completed', result);
+              Alert.alert(
+                'Scan Complete',
+                `Scanned ${result.scanned} records\nUpdated ${result.updated} records\nSkipped ${result.skipped} records`,
+                [{ text: 'OK', onPress: () => fetchRecords() }]
+              );
+            } catch (error) {
+              console.error('CollectionScreen (iOS): Error scanning collection:', error);
+              Alert.alert('Error', 'Failed to scan collection. Please try again.');
+            } finally {
+              setScanning(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const toggleViewMode = () => {
+    const newMode = viewMode === 'grid' ? 'list' : 'grid';
+    console.log('CollectionScreen (iOS): Toggling view mode to:', newMode);
+    setViewMode(newMode);
+  };
+
   const hasActiveFilters = searchQuery || selectedGenre || selectedLocation || selectedYear || selectedType;
 
   return (
@@ -136,16 +192,30 @@ export default function CollectionScreen() {
           headerTransparent: false,
           headerBlurEffect: 'systemMaterial',
           headerRight: () => (
-            <TouchableOpacity onPress={handleAddPress} style={styles.headerButton}>
-              <View style={styles.addButtonCircle}>
-                <IconSymbol
-                  ios_icon_name="plus"
-                  android_material_icon_name="add"
-                  size={22}
-                  color="#FFFFFF"
-                />
-              </View>
-            </TouchableOpacity>
+            <View style={styles.headerButtons}>
+              <TouchableOpacity onPress={handleScanCollection} style={styles.headerButton} disabled={scanning}>
+                {scanning ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <IconSymbol
+                    ios_icon_name="arrow.clockwise"
+                    android_material_icon_name="sync"
+                    size={22}
+                    color={colors.primary}
+                  />
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleAddPress} style={styles.headerButton}>
+                <View style={styles.addButtonCircle}>
+                  <IconSymbol
+                    ios_icon_name="plus"
+                    android_material_icon_name="add"
+                    size={22}
+                    color="#FFFFFF"
+                  />
+                </View>
+              </TouchableOpacity>
+            </View>
           ),
         }}
       />
@@ -286,14 +356,26 @@ export default function CollectionScreen() {
         </View>
       </ScrollView>
 
-      {/* Clear Filters Button */}
-      {hasActiveFilters && (
-        <TouchableOpacity style={styles.clearFiltersButton} onPress={clearFilters}>
-          <Text style={styles.clearFiltersText}>Clear Filters</Text>
+      {/* Clear Filters and View Toggle */}
+      <View style={styles.controlsRow}>
+        {hasActiveFilters && (
+          <TouchableOpacity style={styles.clearFiltersButton} onPress={clearFilters}>
+            <Text style={styles.clearFiltersText}>Clear Filters</Text>
+          </TouchableOpacity>
+        )}
+        <View style={{ flex: 1 }} />
+        <TouchableOpacity style={styles.viewToggleButton} onPress={toggleViewMode}>
+          <IconSymbol
+            ios_icon_name={viewMode === 'grid' ? 'list.bullet' : 'square.grid.2x2'}
+            android_material_icon_name={viewMode === 'grid' ? 'view-list' : 'grid-view'}
+            size={20}
+            color={colors.primary}
+          />
+          <Text style={styles.viewToggleText}>{viewMode === 'grid' ? 'List' : 'Grid'}</Text>
         </TouchableOpacity>
-      )}
+      </View>
 
-      {/* Records Grid */}
+      {/* Records Grid or List */}
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -303,35 +385,65 @@ export default function CollectionScreen() {
           <Text style={styles.resultCount}>
             {filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'}
           </Text>
-          <View style={styles.grid}>
-            {filteredRecords.map((record, index) => (
-              <React.Fragment key={index}>
-                <TouchableOpacity style={styles.recordCard}>
-                  <Image
-                    source={{ uri: record.coverUrl || 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=400' }}
-                    style={styles.coverImage}
-                  />
-                  <View style={styles.recordInfo}>
-                    <Text style={styles.albumTitle} numberOfLines={2}>
-                      {record.album}
-                    </Text>
-                    <Text style={styles.artistName} numberOfLines={1}>
-                      {record.artist}
-                    </Text>
-                    <View style={styles.recordMeta}>
-                      {record.year && (
-                        <Text style={styles.metaText}>{record.year}</Text>
-                      )}
-                      {record.type && (
-                        <Text style={styles.typeBadge}>{record.type}</Text>
-                      )}
-                      <Text style={styles.locationBadge}>{record.location}</Text>
+          
+          {viewMode === 'grid' ? (
+            <View style={styles.grid}>
+              {filteredRecords.map((record, index) => (
+                <React.Fragment key={index}>
+                  <TouchableOpacity style={styles.recordCard} onPress={() => handleRecordPress(record)}>
+                    <Image
+                      source={{ uri: record.coverUrl || 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=400' }}
+                      style={styles.coverImage}
+                    />
+                    <View style={styles.recordInfo}>
+                      <Text style={styles.albumTitle} numberOfLines={2}>
+                        {record.album}
+                      </Text>
+                      <Text style={styles.artistName} numberOfLines={1}>
+                        {record.artist}
+                      </Text>
+                      <View style={styles.recordMeta}>
+                        {record.year && (
+                          <Text style={styles.metaText}>{record.year}</Text>
+                        )}
+                        {record.type && (
+                          <Text style={styles.typeBadge}>{record.type}</Text>
+                        )}
+                        <Text style={styles.locationBadge}>{record.location}</Text>
+                      </View>
                     </View>
-                  </View>
-                </TouchableOpacity>
-              </React.Fragment>
-            ))}
-          </View>
+                  </TouchableOpacity>
+                </React.Fragment>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.list}>
+              {filteredRecords.map((record, index) => (
+                <React.Fragment key={index}>
+                  <TouchableOpacity style={styles.listItem} onPress={() => handleRecordPress(record)}>
+                    <Image
+                      source={{ uri: record.coverUrl || 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=200' }}
+                      style={styles.listCoverImage}
+                    />
+                    <View style={styles.listInfo}>
+                      <Text style={styles.listAlbumTitle} numberOfLines={1}>
+                        {record.album}
+                      </Text>
+                      <Text style={styles.listArtistName} numberOfLines={1}>
+                        {record.artist}
+                      </Text>
+                    </View>
+                    <IconSymbol
+                      ios_icon_name="chevron.right"
+                      android_material_icon_name="chevron-right"
+                      size={20}
+                      color={colors.textSecondary}
+                    />
+                  </TouchableOpacity>
+                </React.Fragment>
+              ))}
+            </View>
+          )}
           
           {filteredRecords.length === 0 && (
             <View style={styles.emptyState}>
@@ -358,8 +470,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   headerButton: {
-    marginRight: 0,
+    padding: 4,
   },
   addButtonCircle: {
     width: 36,
@@ -432,14 +549,32 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '600',
   },
-  clearFiltersButton: {
-    alignSelf: 'center',
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 8,
     marginBottom: 8,
+  },
+  clearFiltersButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   clearFiltersText: {
     color: colors.accent,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  viewToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: 8,
+  },
+  viewToggleText: {
+    color: colors.primary,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -503,6 +638,37 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 12,
     fontWeight: '600',
+  },
+  list: {
+    gap: 1,
+  },
+  listItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.backgroundSecondary,
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  listCoverImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 4,
+    backgroundColor: colors.background,
+    marginRight: 12,
+  },
+  listInfo: {
+    flex: 1,
+  },
+  listAlbumTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  listArtistName: {
+    color: colors.textSecondary,
+    fontSize: 14,
   },
   loadingContainer: {
     flex: 1,
