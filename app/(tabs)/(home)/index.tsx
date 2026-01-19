@@ -270,7 +270,7 @@ export default function CollectionScreen() {
             color={hasActiveFilters ? colors.primary : colors.text}
           />
           <Text style={[styles.filtersToggleText, hasActiveFilters && styles.filtersToggleTextActive]}>
-            Filters {hasActiveFilters && '•'}
+            Filters{hasActiveFilters ? ' •' : ''}
           </Text>
           <IconSymbol
             ios_icon_name={showFilters ? "chevron.up" : "chevron.down"}
