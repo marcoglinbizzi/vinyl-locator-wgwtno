@@ -994,12 +994,44 @@ export function register(app: App, fastify: FastifyInstance) {
         app.logger.info({ delimiter }, 'Detected CSV delimiter');
 
         // Parse CSV manually with detected delimiter
-        const headers = lines[0].split(delimiter).map((h) => h.trim());
+        let finalDelimiter = delimiter;
+        let headers = lines[0].split(finalDelimiter).map((h) => h.trim());
+        app.logger.debug({ headers, headerCount: headers.length, delimiter: finalDelimiter }, 'Raw CSV headers');
+
+        // If we got too few columns, try alternative delimiters
+        if (headers.length < 3) {
+          app.logger.info(
+            { headers, delimiter: finalDelimiter, headerCount: headers.length },
+            'Too few columns detected, trying alternative delimiters'
+          );
+
+          const altDelimiters = [',', ';', '\t', '|'];
+          for (const altDelim of altDelimiters) {
+            if (altDelim === finalDelimiter) continue; // Skip the one we already tried
+
+            const altHeaders = lines[0].split(altDelim).map((h) => h.trim());
+            if (altHeaders.length >= 3) {
+              const altColumnMap = mapCsvColumns(altHeaders);
+              if (altColumnMap.artist !== undefined && altColumnMap.album !== undefined && altColumnMap.location !== undefined) {
+                app.logger.info({ delimiter: altDelim, headerCount: altHeaders.length }, 'Found working alternative delimiter');
+                finalDelimiter = altDelim;
+                headers = altHeaders;
+                break;
+              }
+            }
+          }
+        }
+
         const columnMap = mapCsvColumns(headers);
+        app.logger.debug({ columnMap, headers }, 'Mapped columns');
 
         // Validate required columns exist (check for undefined, not falsy, since index 0 is valid)
         if (columnMap.artist === undefined || columnMap.album === undefined || columnMap.location === undefined) {
-          app.logger.warn({ columnMap, headers }, 'CSV missing required columns');
+          const normalizedHeaders = headers.map(normalizeHeader);
+          app.logger.warn(
+            { columnMap, originalHeaders: headers, normalizedHeaders, delimiter: finalDelimiter },
+            'CSV missing required columns after mapping'
+          );
           reply.status(400);
           return { error: 'CSV must have columns: Artist, Album, and Location. Optional columns: Type, Genre, Year, DiscogsId' };
         }
@@ -1007,7 +1039,7 @@ export function register(app: App, fastify: FastifyInstance) {
         // Parse data rows
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i];
-          const columns = line.split(delimiter).map((col) => col.trim());
+          const columns = line.split(finalDelimiter).map((col) => col.trim());
 
           const record: any = {};
 
