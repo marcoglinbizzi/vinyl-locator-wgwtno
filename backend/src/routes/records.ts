@@ -997,8 +997,8 @@ export function register(app: App, fastify: FastifyInstance) {
         const headers = lines[0].split(delimiter).map((h) => h.trim());
         const columnMap = mapCsvColumns(headers);
 
-        // Validate required columns exist
-        if (!columnMap.artist || !columnMap.album || !columnMap.location) {
+        // Validate required columns exist (check for undefined, not falsy, since index 0 is valid)
+        if (columnMap.artist === undefined || columnMap.album === undefined || columnMap.location === undefined) {
           app.logger.warn({ columnMap, headers }, 'CSV missing required columns');
           reply.status(400);
           return { error: 'CSV must have columns: Artist, Album, and Location. Optional columns: Type, Genre, Year, DiscogsId' };
