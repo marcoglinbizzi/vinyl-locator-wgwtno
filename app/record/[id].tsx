@@ -31,6 +31,26 @@ export default function RecordDetailScreen() {
     fetchRecordDetails();
   }, [id]);
 
+  const handleEditPress = () => {
+    if (!record) return;
+    console.log('RecordDetailScreen: User tapped Edit button');
+    router.push({
+      pathname: '/edit-record',
+      params: {
+        id: record.id,
+        artist: record.artist,
+        album: record.album,
+        year: record.year?.toString() || '',
+        genre: record.genre || '',
+        location: record.location,
+        type: record.type || '',
+        discogsId: record.discogsId || '',
+        coverUrl: record.coverUrl || '',
+        itunesAlbumUrl: record.itunesAlbumUrl || '',
+      },
+    });
+  };
+
   const fetchRecordDetails = async () => {
     try {
       // Fetch all records and find the one with matching ID
@@ -129,6 +149,16 @@ export default function RecordDetailScreen() {
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,
           headerShadowVisible: false,
+          headerRight: () => (
+            <TouchableOpacity onPress={handleEditPress} style={{ marginRight: 8 }}>
+              <IconSymbol
+                ios_icon_name="pencil"
+                android_material_icon_name="edit"
+                size={24}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+          ),
         }}
       />
       
