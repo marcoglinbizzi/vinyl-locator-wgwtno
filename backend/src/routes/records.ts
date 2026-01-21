@@ -344,6 +344,96 @@ async function findDuplicateRecord(
   return existing || null;
 }
 
+/**
+ * Search for album artwork images
+ * Uses Bing Image Search API or Unsplash as fallback
+ */
+async function searchAlbumImages(
+  artist: string,
+  album: string
+): Promise<Array<{ url: string; thumbnail: string; title: string }>> {
+  try {
+    const query = `${artist} ${album} album cover`.trim();
+    const encodedQuery = encodeURIComponent(query);
+
+    // Try to use Bing Image Search API
+    const bingKey = process.env.BING_SEARCH_KEY;
+    if (bingKey) {
+      try {
+        const response = await fetch(
+          `https://api.bing.microsoft.com/v7.0/images/search?q=${encodedQuery}&count=10`,
+          {
+            headers: {
+              'Ocp-Apim-Subscription-Key': bingKey,
+            },
+          }
+        );
+
+        if (response.ok) {
+          const data = await response.json() as {
+            value?: Array<{
+              contentUrl: string;
+              thumbnailUrl: string;
+              name: string;
+            }>;
+          };
+
+          if (data.value && data.value.length > 0) {
+            return data.value.slice(0, 10).map((img) => ({
+              url: img.contentUrl,
+              thumbnail: img.thumbnailUrl,
+              title: img.name,
+            }));
+          }
+        }
+      } catch (error) {
+        // Fall through to Unsplash
+      }
+    }
+
+    // Fallback: Use Unsplash API
+    const unsplashKey = process.env.UNSPLASH_ACCESS_KEY;
+    if (unsplashKey) {
+      try {
+        const response = await fetch(
+          `https://api.unsplash.com/search/photos?query=${encodedQuery}&per_page=10&client_id=${unsplashKey}`
+        );
+
+        if (response.ok) {
+          const data = await response.json() as {
+            results?: Array<{
+              urls: { regular: string; thumb: string };
+              alt_description: string;
+            }>;
+          };
+
+          if (data.results && data.results.length > 0) {
+            return data.results.slice(0, 10).map((img) => ({
+              url: img.urls.regular,
+              thumbnail: img.urls.thumb,
+              title: img.alt_description || `${artist} - ${album}`,
+            }));
+          }
+        }
+      } catch (error) {
+        // Fall through to placeholder
+      }
+    }
+
+    // Fallback: Return placeholder images
+    return [
+      {
+        url: `https://via.placeholder.com/400x400?text=${encodeURIComponent(artist)}&text=${encodeURIComponent(album)}`,
+        thumbnail: `https://via.placeholder.com/150x150?text=${encodeURIComponent(artist)}&text=${encodeURIComponent(album)}`,
+        title: `${artist} - ${album}`,
+      },
+    ];
+  } catch (error) {
+    // Return empty array on error
+    return [];
+  }
+}
+
 export function register(app: App, fastify: FastifyInstance) {
   // GET /api/records - Returns all records with optional filtering
   fastify.get(
@@ -1481,6 +1571,69 @@ export function register(app: App, fastify: FastifyInstance) {
         app.logger.error({ err: error }, 'Collection scan failed');
         reply.status(500);
         return { error: 'Failed to scan collection' };
+      }
+    }
+  );
+
+  // GET /api/records/search-images - Search for album artwork images
+  fastify.get(
+    '/records/search-images',
+    {
+      schema: {
+        description: 'Search for album artwork images',
+        tags: ['records'],
+        querystring: {
+          type: 'object',
+          required: ['artist', 'album'],
+          properties: {
+            artist: { type: 'string', description: 'Artist name' },
+            album: { type: 'string', description: 'Album name' },
+          },
+        },
+        response: {
+          200: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', description: 'Full size image URL' },
+                thumbnail: { type: 'string', description: 'Thumbnail image URL' },
+                title: { type: 'string', description: 'Image title or description' },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (
+      request: FastifyRequest<{
+        Querystring: {
+          artist: string;
+          album: string;
+        };
+      }>,
+      reply: FastifyReply
+    ) => {
+      const { artist, album } = request.query;
+
+      app.logger.info({ artist, album }, 'Searching for album artwork images');
+
+      try {
+        const images = await searchAlbumImages(artist, album);
+
+        app.logger.info(
+          { artist, album, imageCount: images.length },
+          'Album artwork search completed'
+        );
+
+        return images;
+      } catch (error) {
+        app.logger.error(
+          { artist, album, err: error },
+          'Failed to search album artwork'
+        );
+        // Return empty array instead of error so frontend can handle gracefully
+        return [];
       }
     }
   );
